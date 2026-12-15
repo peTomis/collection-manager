@@ -146,11 +146,10 @@ export const moveBinderItem = async (
   move: { id: string; from: string; to: string; quantity: number; owned: boolean }
 ): Promise<"moved" | "not-found" | "wrong-set" | "full"> =>
   inTransaction(async (db, session) => {
-    const [source, destination, item] = await Promise.all([
-      db.collection("binders").findOne({ _id: new ObjectId(move.from), user }, { session }),
-      db.collection("binders").findOne({ _id: new ObjectId(move.to), user }, { session }),
-      db.collection("binder-items").findOne({ _id: new ObjectId(move.id), binder: move.from, user }, { session }),
-    ]);
+    // One at a time: operations of a transaction can't run in parallel (the driver would start it more than once)
+    const source = await db.collection("binders").findOne({ _id: new ObjectId(move.from), user }, { session });
+    const destination = await db.collection("binders").findOne({ _id: new ObjectId(move.to), user }, { session });
+    const item = await db.collection("binder-items").findOne({ _id: new ObjectId(move.id), binder: move.from, user }, { session });
     if (!source || !destination || !item || move.from === move.to) return "not-found";
     const existing = await db.collection("binder-items").findOne({ binder: move.to, user, historicPrice: item.historicPrice }, { session });
 

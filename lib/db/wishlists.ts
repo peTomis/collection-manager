@@ -113,11 +113,10 @@ export const deleteItemFromWishlist = async (user: ObjectId, wishlist: string, i
 // the item never leaves the wishlist without reaching the binder. Same merge as moving between binders (mergeMovedItem).
 export const acquireWishlistItem = async (user: ObjectId, acquire: { id: string; wishlist: string; binder: string }): Promise<"acquired" | "not-found" | "wrong-set" | "full"> =>
   inTransaction(async (db, session) => {
-    const [wishlist, binder, item] = await Promise.all([
-      db.collection("wishlists").findOne({ _id: new ObjectId(acquire.wishlist), user }, { session }),
-      db.collection("binders").findOne({ _id: new ObjectId(acquire.binder), user }, { session }),
-      db.collection("wishlist-items").findOne({ _id: new ObjectId(acquire.id), wishlist: acquire.wishlist, user }, { session }),
-    ]);
+    // One at a time: operations of a transaction can't run in parallel (the driver would start it more than once)
+    const wishlist = await db.collection("wishlists").findOne({ _id: new ObjectId(acquire.wishlist), user }, { session });
+    const binder = await db.collection("binders").findOne({ _id: new ObjectId(acquire.binder), user }, { session });
+    const item = await db.collection("wishlist-items").findOne({ _id: new ObjectId(acquire.id), wishlist: acquire.wishlist, user }, { session });
     if (!wishlist || !binder || !item) return "not-found";
     const existing = await db.collection("binder-items").findOne({ binder: acquire.binder, user, historicPrice: item.historicPrice }, { session });
 
