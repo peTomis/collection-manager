@@ -137,6 +137,26 @@
       --pocket: max(40px, min(calc((100cqh - 170px) / 3 * 63 / 88), calc((100cqw - 170px) / 6), 150px));
     }
   }
+
+  /* The net worth's time machine: a range input with a thin track and a round thumb ringed in paper */
+  .time-machine {
+    @apply block w-full h-11 m-0 bg-transparent appearance-none cursor-ew-resize;
+  }
+  .time-machine::-webkit-slider-runnable-track {
+    @apply h-1 rounded-sm bg-chip;
+  }
+  .time-machine::-moz-range-track {
+    @apply h-1 rounded-sm bg-chip;
+  }
+  .time-machine::-webkit-slider-thumb {
+    @apply appearance-none w-[22px] h-[22px] -mt-[9px] rounded-full bg-fill border-[3px] border-paper shadow-[0_1px_3px_rgba(0,0,0,.25)];
+  }
+  .time-machine::-moz-range-thumb {
+    @apply w-4 h-4 rounded-full bg-fill border-[3px] border-paper shadow-[0_1px_3px_rgba(0,0,0,.25)];
+  }
+  .time-machine:focus-visible {
+    @apply outline-2 outline outline-ink outline-offset-2;
+  }
 }
 
 @layer utilities {
