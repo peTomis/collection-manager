@@ -295,6 +295,7 @@ const it: Messages = {
     valueMap: "Dove sta il tuo valore",
     concentration: (name, percent) => `${name} da solo vale il ${percent}% di tutto ciò che possiedi.`,
     mapNote: "Ogni riquadro è grande quanto il suo valore. Gli elementi piccoli sono raggruppati.",
+    mapRange: { "24h": "24 ore", "7d": "7 giorni", "30d": "30 giorni", "1y": "1 anno", all: "1 anno" },
     moreCards: (n) => `altre ${n} carte`,
     moreSealed: (n) => `altri ${n} sealed`,
     binderItems: { cards: (n) => `${n} carte`, sealed: (n) => `${n} sealed`, items: (n) => `${n} elementi` },
@@ -401,9 +402,9 @@ const it: Messages = {
 
   database: {
     noSets: "Ancora nessun set nel database.",
+    showAll: (n) => `Mostra tutti i ${n}`,
     released: (date) => `Uscito il ${date}`,
     sealedProducts: (n) => plural(n, "1 prodotto sealed", `${n} prodotti sealed`),
-    valueByVersion: "Valore del set per versione",
     inThisSet: "In questo set",
     setSize: (n) => plural(n, "1 elemento", `${n} elementi`),
     findSet: "Trova un set",

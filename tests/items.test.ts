@@ -37,7 +37,7 @@ describe("summarizeBinder", () => {
     const summary = summarizeBinder(binder([binderItem({ price: 10 }), binderItem({ owned: false, price: 500 })]));
     expect(summary.value).toBe(10);
     expect(summary.missing).toBe(1);
-    expect(summary.count).toBe("1 cards · 1 missing");
+    expect(summary.count).toBe("1 card · 1 missing");
   });
 
   test("an empty binder", () => {

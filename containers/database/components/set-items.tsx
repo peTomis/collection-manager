@@ -56,6 +56,10 @@ const matches = (product: Product, tab: Tab) =>
 
 const stripes = "bg-[repeating-linear-gradient(135deg,var(--cm-stripe-a)_0_6px,var(--cm-stripe-b)_6px_12px)]";
 
+// The grid starts with this many products (phone, desktop), the rest come with "Show all"
+const PHONE_PREVIEW = 10;
+const DESKTOP_PREVIEW = 21;
+
 interface SetItemsProps {
   set: Set;
   catalog: Catalog | null;
@@ -76,6 +80,7 @@ const SetItems = ({ set, catalog, placed, openItem, onOpened }: SetItemsProps) =
   const [sort, setSort] = useState<Sort>("number");
   const [adding, setAdding] = useState<{ product: Product; destination: Destination; variant?: number } | null>(null);
   const [viewing, setViewing] = useState<Product | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const images = useSetImages(set.tcgdex || undefined);
   const t = useT();
 
@@ -108,6 +113,9 @@ const SetItems = ({ set, catalog, placed, openItem, onOpened }: SetItemsProps) =
     else if (sealed) setViewing({ kind: ItemType.SEALED, item: sealed });
     opened.current?.();
   }, [catalog, openItem, opened]);
+
+  // Another set, kind, filter or order starts from the short grid again
+  useEffect(() => setShowAll(false), [set._id, tab, filter, sort]);
 
   const counts = new Map(TABS.map((tab) => [tab, rows.filter((r) => matches(r.product, tab) && matchesFilter(r, filter)).length]));
   const inTab = rows.filter((r) => matches(r.product, tab));
@@ -159,9 +167,22 @@ const SetItems = ({ set, catalog, placed, openItem, onOpened }: SetItemsProps) =
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:gap-4 xl:grid-cols-4 min-[1400px]:grid-cols-5">
-            {visible.map((r) => (
-              <ProductCard key={r.product.item._id} row={r} onView={() => setViewing(r.product)} onAdd={(destination) => setAdding({ product: r.product, destination })} />
+            {visible.map((r, i) => (
+              <ProductCard
+                key={r.product.item._id}
+                row={r}
+                className={cn(!showAll && (i >= DESKTOP_PREVIEW ? "hidden" : i >= PHONE_PREVIEW && "max-lg:hidden"))}
+                onView={() => setViewing(r.product)}
+                onAdd={(destination) => setAdding({ product: r.product, destination })}
+              />
             ))}
+          </div>
+        )}
+        {catalog && !showAll && visible.length > PHONE_PREVIEW && (
+          <div className={cn("flex justify-center mt-4 lg:mt-7", visible.length <= DESKTOP_PREVIEW && "lg:hidden")}>
+            <button type="button" onClick={() => setShowAll(true)} className="h-11 px-5 text-sm font-medium border cursor-pointer border-line rounded-[10px] bg-paper">
+              {t.database.showAll(visible.length)}
+            </button>
           </div>
         )}
       </div>
@@ -186,7 +207,7 @@ const SetItems = ({ set, catalog, placed, openItem, onOpened }: SetItemsProps) =
   );
 };
 
-const ProductCard = ({ row: r, onView, onAdd }: { row: Row; onView: () => void; onAdd: (destination: Destination) => void }) => {
+const ProductCard = ({ row: r, className, onView, onAdd }: { row: Row; className?: string; onView: () => void; onAdd: (destination: Destination) => void }) => {
   const t = useT();
   const owned = r.placement?.owned.reduce((sum, o) => sum + o.quantity, 0) ?? 0;
   const wanted = !!r.placement?.wanted.length;
@@ -195,9 +216,9 @@ const ProductCard = ({ row: r, onView, onAdd }: { row: Row; onView: () => void; 
   const where = first ? t.database.inList(first.binder, first.quantity) : wanted ? t.database.wantedIn(r.placement!.wanted[0]) : undefined;
   const cheapest = r.price !== undefined ? eur(r.price) : "—";
   return (
-    <div className="flex flex-col min-w-0 p-2 border lg:p-2.5 bg-paper border-line rounded-xl">
+    <div className={cn("flex flex-col min-w-0 p-2 border lg:p-2.5 bg-paper border-line rounded-xl", className)}>
       <button type="button" aria-label={t.common.view(r.name)} onClick={onView} className={cn("relative aspect-[63/88] rounded-md lg:rounded-[7px] grid place-items-center overflow-hidden cursor-pointer", stripes)}>
-        <span className="font-geist-mono text-[10px] text-ink-muted">{r.product.kind === ItemType.CARD ? t.common.cardArt : t.common.productShot}</span>
+        <span className="font-geist-mono text-[11px] lg:text-[10px] text-ink-muted">{r.product.kind === ItemType.CARD ? t.common.cardArt : t.common.productShot}</span>
         {r.image && <CardArt image={r.image} alt={r.name} />}
         {r.product.kind === ItemType.SEALED && r.product.item.path && <SealedArt path={r.product.item.path} alt={r.name} />}
         {owned > 0 && <span className="absolute top-1.5 left-1.5 lg:top-2 lg:left-2 text-[10px] lg:text-[11px] font-medium px-[7px] lg:px-2 py-0.5 lg:py-[3px] rounded-[10px] bg-fill text-on-fill">{t.database.ownedCount(owned)}</span>}
@@ -211,8 +232,10 @@ const ProductCard = ({ row: r, onView, onAdd }: { row: Row; onView: () => void; 
         </div>
         <div className="flex items-center justify-between mt-1">
           <span className="font-geist-mono font-medium text-[13px]">{cheapest}</span>
-          <EditButton type="button" aria-label={t.database.add(r.name)} onClick={() => onAdd("binder")} className="w-9 h-9 rounded-lg bg-fill text-on-fill text-lg cursor-pointer">
-            +
+          <EditButton type="button" aria-label={t.database.add(r.name)} onClick={() => onAdd("binder")} className="grid w-9 h-9 rounded-lg cursor-pointer place-items-center bg-fill text-on-fill">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+              <path d="M8 3v10M3 8h10" />
+            </svg>
           </EditButton>
         </div>
       </div>

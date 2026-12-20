@@ -91,18 +91,18 @@ const Movers = () => {
       {shown.length === 0 ? (
         <div className="py-8 text-sm text-center text-ink-muted">{t.home.noMovers}</div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 mt-4 sm:grid-cols-3 xl:grid-cols-6 lg:gap-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 mt-4 sm:grid-cols-3 xl:grid-cols-6 lg:gap-4">
           {shown.map((m) => (
             <button key={m.id} type="button" onClick={() => setViewing(m.source)} className="flex flex-col min-w-0 text-left cursor-pointer group">
               <span className="relative block w-full overflow-hidden rounded-md aspect-[63/88] bg-[repeating-linear-gradient(135deg,var(--cm-stripe-a)_0_6px,var(--cm-stripe-b)_6px_12px)]">
                 {image(m) && <CardArt image={image(m)!} alt={m.name} />}
                 {m.path && <SealedArt path={m.path} alt={m.name} />}
-                <span className={cn("absolute top-2 left-2 px-1.5 py-0.5 rounded font-geist-mono text-xs font-medium text-paper", m.change >= 0 ? "bg-gain" : "bg-loss")}>{pct(m.change)}</span>
+                <span className={cn("absolute top-2 left-2 px-1.5 py-0.5 rounded font-geist-mono text-xs font-semibold lg:font-medium text-paper", m.change >= 0 ? "bg-gain" : "bg-loss")}>{pct(m.change)}</span>
                 {m.isSealed && <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded text-[11px] font-medium bg-paper text-ink">{t.common.sealed}</span>}
               </span>
               <span className="block mt-2.5 text-sm font-medium truncate group-hover:underline">{m.name}</span>
               <span className="block mt-0.5 text-xs truncate text-ink-muted">{[m.sub, m.meta].filter(Boolean).join(" · ")}</span>
-              <span className="block mt-1 text-xs font-geist-mono text-ink-muted">
+              <span className="block mt-1 text-xs truncate font-geist-mono text-ink-muted">
                 {t.home.now} <span className="text-ink">{eur(m.now)}</span> · <span className={deltaColor(m.delta)}>{signedEur(m.delta)}</span>
               </span>
             </button>

@@ -98,11 +98,12 @@ const AreaChart = ({ points, dates, format = eur, tone = "gain", guides = [0.25,
       {cursor !== undefined && cursor < last && (
         <>
           <div className="absolute inset-y-0 right-0 border-l border-dashed border-ink-muted bg-ink/5" style={{ left: at(cursor).left }} />
-          <div className="absolute w-3 h-3 -mt-1.5 -ml-1.5 rounded-full bg-chart shadow-[0_0_0_4px_rgb(var(--cm-paper)),0_0_0_5px_rgb(var(--cm-line))]" style={at(cursor)} />
+          <div className="absolute w-3 h-3 -mt-1.5 -ml-1.5 rounded-full bg-chart shadow-[0_0_0_4px_var(--dot-ring,rgb(var(--cm-paper))),0_0_0_5px_rgb(var(--cm-line))]" style={at(cursor)} />
         </>
       )}
       {endDot && (cursor === undefined || cursor === last) && (
-        <div className="absolute w-2.5 h-2.5 -mt-[5px] -ml-[5px] rounded-full bg-chart shadow-[0_0_0_5px_oklch(0.52_0.13_155/0.18)]" style={at(last)} />
+        // Ringed in the colour behind the chart (--dot-ring, paper unless the chart's parent sets it), then the line colour
+        <div className="absolute w-2.5 h-2.5 -mt-[5px] -ml-[5px] rounded-full bg-chart shadow-[0_0_0_4px_var(--dot-ring,rgb(var(--cm-paper))),0_0_0_5px_rgb(var(--cm-line))]" style={at(last)} />
       )}
       {children}
 

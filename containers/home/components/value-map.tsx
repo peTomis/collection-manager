@@ -18,9 +18,8 @@ import { eur, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
-// Group header height and the group's padding and border, in px
+// Group header height, in px
 const HEAD = 28;
-const INSET = 4;
 // Past this change a tile has its strongest colour
 const FULL_CHANGE = 15;
 // Below this share of its binder a tile is too small for the item's art to read
@@ -33,6 +32,8 @@ interface ValueMapProps {
   daysAgo: number;
   // "since 5 Sep", "past 30 days"
   since: string;
+  // The legend's span: "since 5 Sep", "30 days"
+  range: string;
 }
 
 // The width of an element, kept up to date
@@ -49,7 +50,7 @@ const useWidth = () => {
 };
 
 // Where the collection's value sits: a treemap of the binders, and in each its items, sized by value and coloured by change
-const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
+const ValueMap = ({ daysAgo, since, range }: ValueMapProps) => {
   const [viewing, setViewing] = useState<BinderItem | null>(null);
   // The item under the mouse and where the pointer is in the map, for the tooltip
   const [hover, setHover] = useState<{ tile: MapTile; x: number; y: number } | null>(null);
@@ -58,7 +59,11 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
   const dispatch = useDispatch();
   const t = useT();
   const { ref, width } = useWidth();
-  const height = width < 640 ? 320 : 380;
+  // Phone: a smaller map, tighter groups and tiles, and labels on smaller tiles
+  const phone = width < 640;
+  const height = phone ? 320 : 380;
+  // The group's padding and border, in px
+  const inset = phone ? 3 : 4;
 
   const groups = useMemo(() => valueMap(binders, daysAgo), [binders, daysAgo]);
   const largest = largestShare(groups);
@@ -69,12 +74,12 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
         groups.map((g) => ({ value: g.value, data: g })),
         { x: 0, y: 0, w: width, h: height }
       ).map((g) => {
-        const box = { x: 0, y: 0, w: Math.max(0, g.w - 2 * INSET), h: Math.max(0, g.h - 2 * INSET - HEAD) };
+        const box = { x: 0, y: 0, w: Math.max(0, g.w - 2 * inset), h: Math.max(0, g.h - 2 * inset - HEAD) };
         // The grouped small items close the binder, in its bottom right corner
         const tiles = box.w * box.h < MIN_SPLIT_AREA ? squarify([{ value: g.data.value, data: wholeBinder(g.data) }], box) : layoutTiles(g.data, box);
         return { ...g, tiles };
       }),
-    [groups, width, height]
+    [groups, width, height, inset]
   );
 
   // The item's art, faint behind the tiles large enough to show it: the TCGdex image of a card, the local image of a sealed product
@@ -123,26 +128,24 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
             const binder = g.data.binder;
             const sealed = binder.items.filter((i) => i.type === ItemType.SEALED).length > binder.items.length / 2;
             return (
-              <div key={binder._id} className="absolute p-[3px]" style={{ left: g.x, top: g.y, width: g.w, height: g.h }}>
-                <div className="relative w-full h-full overflow-hidden border rounded-lg border-line bg-canvas">
+              <div key={binder._id} className="absolute p-0.5 sm:p-[3px]" style={{ left: g.x, top: g.y, width: g.w, height: g.h }}>
+                <div className="relative w-full h-full overflow-hidden border rounded-lg sm:rounded-[10px] border-line bg-canvas">
                   <Link
                     href="/binders"
                     onClick={() => dispatch(setBinder(binder))}
-                    className="flex items-center justify-between gap-2 px-2.5 text-xs font-medium hover:underline"
+                    className="flex items-center justify-between gap-2 px-2.5 text-xs font-semibold hover:underline"
                     style={{ height: HEAD }}
                   >
                     <span className="flex items-center min-w-0 gap-1.5">
-                      <span className={cn("flex-none w-2 h-2 rounded-full", sealed ? "bg-iris" : "bg-gold")} />
+                      <span className={cn("flex-none w-[7px] h-[7px] rounded-full", sealed ? "bg-iris" : "bg-gold")} />
                       <span className="truncate">{binder.name}</span>
                     </span>
-                    {g.w > 140 && <span className="flex-none font-geist-mono text-ink-muted">{eur(g.data.value)}</span>}
+                    {g.w > 140 && <span className="flex-none font-medium font-geist-mono text-ink-muted">{eur(g.data.value)}</span>}
                   </Link>
                   {g.tiles.map((tile) => {
                     const name = tileName(tile.data);
-                    const label = tile.w > 92 && tile.h > 52;
-                    const big = tile.w > 200 && tile.h > 120;
-                    // A short tile has room for one line of name
-                    const tall = big || tile.h > 72;
+                    const label = phone ? tile.w > 64 && tile.h > 44 : tile.w > 92 && tile.h > 52;
+                    const big = phone ? tile.w > 150 && tile.h > 110 : tile.w > 200 && tile.h > 120;
                     const aria = `${name}, ${eur(tile.data.value)}, ${pct(tile.data.change)} ${since}`;
                     return (
                       <button
@@ -161,23 +164,21 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
                           setHover({ tile: tile.data, x: e.clientX - box.left, y: e.clientY - box.top });
                         }}
                         onPointerLeave={() => setHover(null)}
-                        className="absolute flex flex-col justify-between p-2 overflow-hidden text-left transition-colors duration-300 border rounded-md cursor-pointer border-line disabled:cursor-default hover:brightness-[0.97] motion-reduce:transition-none"
+                        className="absolute flex flex-col justify-end gap-0.5 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden text-left transition-colors duration-300 border-2 rounded-[7px] sm:rounded-lg cursor-pointer border-canvas disabled:cursor-default hover:brightness-[0.97] motion-reduce:transition-none"
                         style={{
-                          left: tile.x + 1,
-                          top: HEAD + tile.y + 1,
-                          width: Math.max(0, tile.w - 2),
-                          height: Math.max(0, tile.h - 2),
+                          left: tile.x,
+                          top: HEAD + tile.y,
+                          width: tile.w,
+                          height: tile.h,
                           background: background(tile.data),
                         }}
                       >
                         {withArt(tile.data, g.data) && art(tile.data.item!)}
                         {label && (
                           <>
-                            <span className={cn("relative font-medium leading-tight", tall ? "line-clamp-2" : "line-clamp-1", big ? "font-display text-xl tracking-[-0.02em]" : "text-[13px]")}>
-                              {name}
-                            </span>
+                            <span className={cn("relative max-w-full font-semibold leading-[1.15] truncate", big ? "text-lg sm:text-xl" : "text-xs sm:text-[13px]")}>{name}</span>
                             {/* One line: the change wraps out of sight when the tile is too narrow for it (the label still says it) */}
-                            <span className="relative flex flex-wrap h-4 overflow-hidden font-geist-mono text-xs leading-4 gap-x-[1ch]">
+                            <span className="relative flex flex-wrap h-4 overflow-hidden font-geist-mono text-[11px] sm:text-xs leading-4 gap-x-[1ch]">
                               <span>{eur(tile.data.value)}</span>
                               <span className={cn(Math.abs(tile.data.change) < 0.2 ? "text-ink-muted" : tile.data.change >= 0 ? "text-gain" : "text-loss")}>{pct(tile.data.change)}</span>
                             </span>
@@ -212,13 +213,13 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
       </div>
 
       {groups.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
+        <div className="flex flex-col gap-2 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 text-ink-muted">
           <span>{t.home.mapNote}</span>
-          <span className="flex items-center gap-2">
-            <span className="font-geist-mono">{pct(-FULL_CHANGE)}</span>
-            <span className="w-24 h-2 rounded-sm bg-[linear-gradient(90deg,var(--cm-loss),rgb(var(--cm-paper)),var(--cm-gain))]" />
-            <span className="font-geist-mono">{pct(FULL_CHANGE)}</span>
-            <span>{since}</span>
+          <span className="flex items-center gap-2 sm:gap-2.5 sm:min-w-[300px]">
+            <span className="font-geist-mono">−{FULL_CHANGE}%</span>
+            <span className="w-24 sm:w-auto sm:flex-1 h-2 rounded border border-line bg-[linear-gradient(90deg,color-mix(in_oklch,var(--cm-loss)_60%,transparent),transparent_50%,color-mix(in_oklch,var(--cm-gain)_60%,transparent))]" />
+            <span className="font-geist-mono">+{FULL_CHANGE}%</span>
+            <span>{range}</span>
           </span>
         </div>
       )}

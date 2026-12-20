@@ -35,8 +35,10 @@ const PAGE_SIZE = 9;
 
 export interface Row {
   item: BinderItem;
-  // Set number, only shown in set binders
+  // Set number, only shown in set binders' list
   number?: number;
+  // Card number, on the card's pocket in any binder
+  pocket?: number;
   set: string;
   price: number;
   total: number;
@@ -64,7 +66,9 @@ const stripes = "bg-[repeating-linear-gradient(135deg,var(--cm-pocket-a)_0_6px,v
 
 const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
   const [view, setView] = useState<View>("grid");
-  const [sort, setSort] = useState<Sort>("number");
+  // A set binder starts in set order, the others from the most valuable item
+  const defaultSort: Sort = binderSetId(binder) ? "number" : "value";
+  const [sort, setSort] = useState<Sort>(defaultSort);
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(0);
   // Items picked in the list, by id
@@ -102,6 +106,7 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
       return {
         item,
         number: numbered ? number : undefined,
+        pocket: number,
         set: setName.get(item.item?.set) ?? "",
         price,
         total: isOwned(item) ? price * item.quantity : 0,
@@ -142,6 +147,8 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
   }, [rows, catalog, sort, filter]);
 
   useEffect(() => setPage(0), [binder._id, filter, sort]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another binder is opened
+  useEffect(() => setSort(defaultSort), [binder._id]);
   useEffect(() => setSelected(new globalThis.Set()), [binder._id]);
 
   // Only ids still in the binder count, e.g. after a refresh
@@ -394,9 +401,9 @@ const Page = ({ slots, onView, onViewCard, className }: { slots: Slot[]; onView:
               {/* Before the badges so they stay on top of the art */}
               {r.image && <CardArt image={r.image} alt={r.item.item?.name ?? ""} className={artClass(r.item)} />}
               {sealedPath(r.item) && <SealedArt path={sealedPath(r.item)!} alt={r.item.item?.name ?? ""} className={artClass(r.item)} />}
-              {(r.number !== undefined || isSealed(r.item)) && (
+              {(r.pocket !== undefined || isSealed(r.item)) && (
                 <span className="absolute top-1 left-1 lg:top-1.5 lg:left-1.5 font-geist-mono font-medium text-[9px] lg:text-[10px] bg-paper text-ink px-1 lg:px-[5px] py-px lg:py-0.5 rounded-[3px]">
-                  {r.number !== undefined ? cardNumberLabel(r.number) : t.common.sealed}
+                  {r.pocket !== undefined ? cardNumberLabel(r.pocket) : t.common.sealed}
                 </span>
               )}
               {!isOwned(r.item) ? (

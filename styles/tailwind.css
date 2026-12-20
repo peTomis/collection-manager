@@ -102,6 +102,10 @@
   * {
     @apply border-border;
   }
+  /* The designs set no line height: text has the font's normal one, not Tailwind's 1.5 */
+  html {
+    line-height: normal;
+  }
   body {
     @apply font-sans antialiased bg-canvas text-ink;
     /* Room for the fixed mobile tab bar: 4px + 48px tabs + 4px (or the home indicator's safe area) + its border */

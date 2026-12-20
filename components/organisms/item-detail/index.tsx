@@ -126,11 +126,17 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
   const year = set?.releasedAt ? new Date(set.releasedAt).getFullYear() : undefined;
   const numberLabel = number !== undefined ? cardNumberLabel(number, set?.cards) : undefined;
   const setLine = [set?.name, numberLabel, year].filter(Boolean).join(" · ");
+  // The phone summary is shorter: no year
+  const phoneSetLine = [set?.name, numberLabel].filter(Boolean).join(" · ");
 
   const sealedType = sealedTypeName((item as Sealed).type ?? "Sealed");
   const variantName = (v: Variant) => ("type" in v ? versionName(v.type) : sealedType);
   const versionLabel = (v: Variant) => `${variantName(v)} · ${v.language.toUpperCase()}`;
   const chips = [currentVariant && variantName(currentVariant), currentVariant && languageName(currentVariant.language), !isCard && t.common.sealed].filter(Boolean) as string[];
+  // On a phone the version is in the picker below, so a card's chips say what it is: rarity, stage and type (or Trainer, Energy)
+  const phoneChips = isCard
+    ? ([info.rarity, info.stage, ...(info.types ?? (info.category && info.category !== "Pokemon" ? [info.category] : []))].filter(Boolean) as string[])
+    : chips;
 
   // Price and its move over the selected period
   const price = historicPrice ? getPrice(historicPrice) : 0;
@@ -206,9 +212,9 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
     );
   };
 
-  const chipList = (className: string) => (
+  const chipList = (className: string, list = chips) => (
     <div className={cn("flex flex-wrap gap-1 lg:gap-1.5", className)}>
-      {chips.map((c) => (
+      {list.map((c) => (
         <span key={c} className="flex items-center h-[22px] lg:h-[26px] px-2 lg:px-2.5 rounded-full border border-line bg-paper text-[11px] lg:text-xs font-medium">
           {c}
         </span>
@@ -310,9 +316,9 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
               <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-3.5 lg:hidden">
                 {art("rounded-[7px] shadow-[0_8px_20px_-10px_rgba(29,27,24,.35)]")}
                 <div className="min-w-0">
-                  <div className="text-xs text-ink-muted">{setLine}</div>
+                  <div className="text-xs text-ink-muted">{phoneSetLine}</div>
                   <div className="font-display font-semibold text-2xl leading-[1.1] tracking-[-0.02em] mt-1">{name}</div>
-                  {chipList("mt-2")}
+                  {chipList("mt-2", phoneChips)}
                   <div className="font-display font-medium text-[26px] leading-none tracking-[-0.02em] mt-3">{historicPrice ? eur(price) : "—"}</div>
                   {historicPrice && <div className="mt-1">{priceChange}</div>}
                 </div>
@@ -408,7 +414,7 @@ const PriceChart = ({ points, gain }: { points: number[]; gain: boolean }) => {
   const today = Date.now();
   const dates = points.map((_, i) => today - (points.length - 1 - i) * DAY_MS);
   return (
-    <AreaChart points={points} dates={dates} tone={gain ? "gain" : "loss"} guides={[1 / 3, 2 / 3]} endDot className="h-[130px] lg:h-[190px] mt-4 lg:mt-[18px]">
+    <AreaChart points={points} dates={dates} tone={gain ? "gain" : "loss"} guides={[1 / 3, 2 / 3]} className="h-[130px] lg:h-[190px] mt-4 lg:mt-[18px]">
       <div className="absolute top-0 left-0 hidden lg:block font-geist-mono text-[11px] text-ink-muted">{t.detail.highLow(eur(Math.max(...points)), eur(Math.min(...points)))}</div>
     </AreaChart>
   );

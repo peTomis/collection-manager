@@ -100,7 +100,7 @@ const Topbar = () => {
 
   const account = (
     <button type="button" title={t.topbar.settings} onClick={() => setOpen(true)} className="grid rounded-full cursor-pointer shadow-[0_0_0_2px_rgb(var(--cm-bar)),0_0_0_3px_rgb(var(--cm-line))]">
-      <Avatar className="w-[38px] h-[38px] text-[13px]" />
+      <Avatar className="w-[34px] h-[34px] text-xs md:w-[38px] md:h-[38px] md:text-[13px]" />
     </button>
   );
 

@@ -141,7 +141,7 @@ const NetWorth = ({ period, onPeriodChange, day, onDayChange }: NetWorthProps) =
         <div className="grid h-[170px] lg:h-[280px] mt-5 lg:mt-7 place-items-center text-sm text-ink-muted">{t.common.notEnoughHistory}</div>
       ) : (
         <>
-          <AreaChart points={points.map((p) => p.value)} dates={points.map((p) => p.timestamp)} cursor={scrubbed ? cursor : undefined} endDot className="h-[170px] lg:h-[280px] mt-5 lg:mt-7">
+          <AreaChart points={points.map((p) => p.value)} dates={points.map((p) => p.timestamp)} cursor={scrubbed ? cursor : undefined} endDot className="h-[170px] lg:h-[280px] mt-5 lg:mt-7 [--dot-ring:rgb(var(--cm-canvas))] lg:[--dot-ring:rgb(var(--cm-paper))]">
             <div className="absolute top-0 left-0 flex-col hidden gap-1 lg:flex font-geist-mono text-xs text-ink-muted">
               <span>{t.common.high(eur(Math.max(...points.map((p) => p.value))))}</span>
               <span>{t.common.low(eur(Math.min(...points.map((p) => p.value))))}</span>

@@ -3,6 +3,18 @@ module.exports = {
   content: ["./pages/**/*.{js,ts,jsx,tsx,mdx}", "./containers/**/*.{js,ts,jsx,tsx,mdx}", "./components/**/*.{js,ts,jsx,tsx,mdx}"],
   darkMode: ["class"],
   theme: {
+    // Sizes without a line height of their own: text keeps the font's normal line height (styles/tailwind.css), as in the designs
+    fontSize: {
+      xs: "0.75rem",
+      sm: "0.875rem",
+      base: "1rem",
+      lg: "1.125rem",
+      xl: "1.25rem",
+      "2xl": "1.5rem",
+      "3xl": "1.875rem",
+      "4xl": "2.25rem",
+      "5xl": "3rem",
+    },
     extend: {
       fontFamily: {
         display: ["var(--font-display)", "sans-serif"],

@@ -28,8 +28,8 @@ const HomeContainer = () => {
   // The time machine's day, in days before today: the net worth and the value map show it
   const [day, setDay] = useState<number | null>(null);
   const t = useT();
-  const since =
-    day === null ? t.home.periodTexts[period] : t.home.sinceDay(new Date(Date.now() - day * 24 * 60 * 60 * 1000).toLocaleDateString(intlLocale(), { day: "numeric", month: "short" }));
+  const sinceDay = day === null ? null : t.home.sinceDay(new Date(Date.now() - day * 24 * 60 * 60 * 1000).toLocaleDateString(intlLocale(), { day: "numeric", month: "short" }));
+  const since = sinceDay ?? t.home.periodTexts[period];
 
   const dispatch = useDispatch();
 
@@ -47,7 +47,7 @@ const HomeContainer = () => {
       <div className="grid w-full max-w-[1440px] mx-auto grid-cols-1 gap-4 px-4 pt-4 pb-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-6 lg:px-10 lg:pt-8 lg:pb-12">
         <NetWorth period={period} onPeriodChange={setPeriod} day={day} onDayChange={setDay} />
         <WorthALook />
-        <ValueMap daysAgo={day ?? PERIOD_DAYS[period]} since={since} />
+        <ValueMap daysAgo={day ?? PERIOD_DAYS[period]} since={since} range={sinceDay ?? t.home.mapRange[period]} />
         {/* On desktop the binders card fills the value map row height and scrolls its list */}
         <div className="lg:relative">
           <BindersWidget period={period} />

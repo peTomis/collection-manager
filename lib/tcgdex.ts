@@ -78,11 +78,17 @@ export const useSetsImages = (setIds: string[]) => {
 export interface CardInfo {
   rarity?: string;
   illustrator?: string;
+  // "Stage 2", "Basic"
+  stage?: string;
+  // Energy types of a Pokémon, e.g. ["Fire"]
+  types?: string[];
+  // "Pokemon", "Trainer", "Energy"
+  category?: string;
 }
 
 const infoCache = new Map<string, Promise<CardInfo>>();
 
-// Rarity and illustrator of one card: the set lists the card's TCGdex id, the card itself has the details
+// Rarity, illustrator, stage and types of one card: the set lists the card's TCGdex id, the card itself has the details
 const fetchCardInfo = (setId: string, number: number): Promise<CardInfo> => {
   if (getOfflineMeta()?.enabled) return Promise.resolve({});
   const key = `${setId}|${number}`;
@@ -92,7 +98,16 @@ const fetchCardInfo = (setId: string, number: number): Promise<CardInfo> => {
     .get(tcgdexSetId(setId))
     .then((set) => set?.cards.find((c) => tcgdexNumber(c.localId) === number))
     .then((resume) => (resume ? tcgdex.card.get(resume.id) : null))
-    .then((card): CardInfo => ({ rarity: card?.rarity || undefined, illustrator: card?.illustrator || undefined }))
+    .then(
+      (card): CardInfo => ({
+        rarity: card?.rarity || undefined,
+        illustrator: card?.illustrator || undefined,
+        // TCGdex writes "Stage2"
+        stage: card?.stage?.replace(/([a-z])(\d)/i, "$1 $2") || undefined,
+        types: card?.types?.length ? card.types : undefined,
+        category: card?.category || undefined,
+      })
+    )
     .catch((error) => {
       console.error(error);
       infoCache.delete(key);

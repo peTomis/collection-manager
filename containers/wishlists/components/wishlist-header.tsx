@@ -65,7 +65,7 @@ const WishlistHeader = ({ wishlist, onDelete }: WishlistHeaderProps) => {
             <div className="font-display font-medium text-[26px] tracking-[-0.02em] mt-[3px]">{eur(summary.value)}</div>
           </div>
           <div className="text-xs text-right text-ink-muted">
-            {summary.label}
+            {[summary.cards > 0 && t.common.cardsCount(summary.cards), summary.sealed > 0 && t.common.sealedCount(summary.sealed)].filter(Boolean).join(" · ") || summary.label}
             <br />
             {t.wishlists.targets(eur(summary.targetValue))}
           </div>

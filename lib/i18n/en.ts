@@ -43,7 +43,7 @@ const en = {
     noMatch: (query: string) => `Nothing matches “${query}”`,
     nothingHere: "Nothing here",
     kind: { binder: "Binder", wishlist: "Wishlist" } as Record<ListKind, string>,
-    cardsCount: (n: number) => `${n} cards`,
+    cardsCount: (n: number) => plural(n, "1 card", `${n} cards`),
     sealedCount: (n: number) => `${n} sealed`,
     itemsCount: (n: number) => plural(n, "1 item", `${n} items`),
     notEnoughHistory: "Not enough history yet",
@@ -239,6 +239,8 @@ const en = {
     valueMap: "Where your value sits",
     concentration: (name: string, percent: number) => `${name} alone is ${percent}% of everything you own.`,
     mapNote: "Each tile is sized by its value. Small items are grouped.",
+    // The span the value map's colours cover (item prices go back one year, so "all" is one year too)
+    mapRange: { "24h": "24 hours", "7d": "7 days", "30d": "30 days", "1y": "1 year", all: "1 year" },
     moreCards: (n: number) => `${n} more cards`,
     moreSealed: (n: number) => `${n} more sealed`,
     binderItems: { cards: (n: number) => `${n} cards`, sealed: (n: number) => `${n} sealed`, items: (n: number) => `${n} items` },
@@ -345,9 +347,9 @@ const en = {
 
   database: {
     noSets: "No sets in the database yet.",
+    showAll: (n: number) => `Show all ${n}`,
     released: (date: string) => `Released ${date}`,
     sealedProducts: (n: number) => `${n} sealed products`,
-    valueByVersion: "Set value by version",
     inThisSet: "In this set",
     setSize: (n: number) => `${n} ${n === 1 ? "item" : "items"}`,
     findSet: "Find a set",
