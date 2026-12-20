@@ -25,6 +25,7 @@ test("the set binder nearest to complete, with its linked wishlist", () => {
   expect(result?.missing).toBe(51);
   expect(result?.wishlist?.name).toBe("Base Set gaps");
   expect(nearestSet([full], [set()], [])).toBeNull();
+  expect(nearestSet([binder([], { set: "base" as never })], [set()], [])).toBeNull();
 });
 
 test("the top gainer counts every copy of a version once, against the whole collection's gain", () => {

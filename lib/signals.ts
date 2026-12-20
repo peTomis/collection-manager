@@ -12,12 +12,12 @@ export const grailsAtTarget = (wishlists: WishlistWithItems[]) => {
   return { items: [...crossed, ...items.filter((i) => !crossed.includes(i))], crossed: crossed.length };
 };
 
-// The set binder nearest to complete (and not complete yet), with its linked wishlist if it has one
+// The set binder nearest to complete (started, and not complete yet), with its linked wishlist if it has one
 export const nearestSet = (binders: BinderWithItems[], sets: Set[], wishlists: WishlistWithItems[]) => {
   const candidates = binders
     .filter((b) => binderSetId(b))
     .map((binder) => ({ binder, completion: setCompletion(binder, sets) }))
-    .filter((c): c is { binder: BinderWithItems; completion: NonNullable<ReturnType<typeof setCompletion>> } => !!c.completion && c.completion.owned < c.completion.total)
+    .filter((c): c is { binder: BinderWithItems; completion: NonNullable<ReturnType<typeof setCompletion>> } => !!c.completion && c.completion.owned > 0 && c.completion.owned < c.completion.total)
     .sort((a, b) => b.completion.owned / b.completion.total - a.completion.owned / a.completion.total);
   const best = candidates[0];
   if (!best) return null;
