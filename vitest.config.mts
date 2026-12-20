@@ -15,6 +15,8 @@ export default defineConfig({
       // Offline mode is tested by tests/offline.test.cjs on node:test, which this report doesn't count
       exclude: ["lib/theme-script.js", "lib/fonts.ts", "lib/use-*.ts", "lib/offline*.ts", "lib/api-fetch.ts", "pages/api/offline.ts"],
       reporter: ["text-summary", "html", "json-summary"],
+      // Written when a test fails too: CI's coverage summary and artifact then show it next to the real failure
+      reportOnFailure: true,
     },
     projects: [
       { resolve: { alias }, test: { name: "unit", include: ["tests/*.test.ts"] } },
