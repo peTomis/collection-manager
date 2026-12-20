@@ -15,6 +15,7 @@ const Segmented = <T extends string>({ options, value, onChange, mono, className
       <button
         key={o.value}
         type="button"
+        aria-pressed={o.value === value}
         onClick={() => onChange(o.value)}
         className={cn(
           "flex-1 h-8 min-w-[44px] px-3 rounded-[7px] whitespace-nowrap text-[13px] font-medium cursor-pointer",
