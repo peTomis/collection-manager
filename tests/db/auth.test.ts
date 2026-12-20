@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 import { ObjectId } from "mongodb";
 import { authOptions, getUserId } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
+import { deleteAccount } from "@/lib/db/account";
 
 vi.mock("next-auth", async (original) => ({ ...(await original<typeof import("next-auth")>()), getServerSession: vi.fn() }));
 
@@ -69,6 +70,29 @@ describe("getUserId", () => {
     await (await getDb()).collection("users").deleteOne({ _id: id });
     vi.mocked(getServerSession).mockResolvedValueOnce({ user: { id: id.toHexString() }, expires: "" });
     expect(await getUserId(req, res)).toBeNull();
+  });
+
+  // A read may trust an account found in the last minute (another instance may have deleted it); a write never does
+  test("reads may reuse a recent lookup, writes always look, and a deletion here is seen at once", async () => {
+    const id = new ObjectId((await signIn(googleId())).userId);
+    const as = (method: string) => {
+      vi.mocked(getServerSession).mockResolvedValueOnce({ user: { id: id.toHexString() }, expires: "" });
+      return getUserId({ method } as NextApiRequest, res);
+    };
+    expect(await as("GET")).toEqual(id);
+    // Deleted by another instance: this one's reads still trust the lookup, its writes don't
+    await (await getDb()).collection("users").deleteOne({ _id: id });
+    expect(await as("GET")).toEqual(id);
+    expect(await as("POST")).toBeNull();
+    expect(await as("GET")).toBeNull();
+
+    // Deleted through this instance: reads see it at once
+    const other = new ObjectId((await signIn(googleId())).userId);
+    vi.mocked(getServerSession).mockResolvedValueOnce({ user: { id: other.toHexString() }, expires: "" });
+    expect(await getUserId({ method: "GET" } as NextApiRequest, res)).toEqual(other);
+    expect(await deleteAccount(other)).toBe(true);
+    vi.mocked(getServerSession).mockResolvedValueOnce({ user: { id: other.toHexString() }, expires: "" });
+    expect(await getUserId({ method: "GET" } as NextApiRequest, res)).toBeNull();
   });
 
   test("is null without a session, a user id, or with a malformed one", async () => {

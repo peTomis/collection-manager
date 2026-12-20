@@ -15,6 +15,7 @@ scraper in the sibling repository `../collection-manager-backend`: this app only
 ```bash
 yarn install
 yarn typecheck       # tsc --noEmit (must pass)
+yarn lint            # ESLint: hooks dependencies, Next.js, TypeScript (must pass)
 yarn test            # vitest (unit + db) and node:test (offline)
 yarn test:unit       # pure logic only, no MongoDB
 yarn test:coverage   # vitest with a coverage report in coverage/
@@ -35,13 +36,14 @@ yarn build           # production build
   `lib/demo-collection.ts` and compares the collections and answers. A rule changed on one side
   (limits, set binders, linked lists, moves) must change on the other, with a scenario here.
 - `tests/contract.test.ts` type-checks the backend's document types against `types/mongodb.ts`
-  (needs `../collection-manager-backend` or `BACKEND_DIR`; skipped otherwise). When it fails, the
-  scraper's format changed: update the frontend types and their readers.
+  (needs `../collection-manager-backend` or `BACKEND_DIR`; skipped locally without it, required in CI, where
+  `REQUIRE_CONTRACT` fails the run without the `BACKEND_TOKEN` secret). When it fails, the scraper's format
+  changed: update the frontend types and their readers.
 - End-to-end (`e2e/`): `e2e/server.mjs` starts a throwaway MongoDB seeded from `e2e/catalog.mjs`
   and `next start`; `signIn` in `e2e/session.ts` mints a NextAuth session cookie with the test
   secret, no Google, after creating the user's `users` document (sessions without one are refused). Every journey runs on a desktop and a phone layout: find buttons by role and
   name, and use `filter({ visible: true })` where the two layouts render different controls.
-- CI (`.github/workflows/ci.yml`) runs typecheck, tests with coverage, the end-to-end journeys and
+- CI (`.github/workflows/ci.yml`) runs typecheck, lint, tests with coverage, the end-to-end journeys and
   `yarn audit`, which fails on any advisory, dev tools included. Keep it at 0: upgrade, or pin a
   patched transitive version in `resolutions`.
 
@@ -80,8 +82,9 @@ yarn build           # production build
   Catalog routes (`cards`, `sealed`, `sets`, `prices`, `historic-prices`, `offers`, `search`) are public and
   take no user: keep them cacheable and rate limit per address (`limitAddress`) what isn't.
 - **Input**: query params go through `queryString` / `parseObjectId` (arrays and objects rejected);
-  bodies through a Joi schema; only validated fields reach a query, so no operators can be
-  injected. Respect `LIMITS` (names, lists per user, items per list, batch sizes).
+  bodies through a Joi schema, and only the value `validated()` returns reaches a query (never `req.body`),
+  so no operators or unknown fields can be injected. A POST route with several actions picks one handler by
+  the body's key, each with its own schema (`pages/api/binders.ts`). Respect `LIMITS` (names, lists per user, items per list, batch sizes).
 - **CSRF**: every write route calls `requireJson`. New writes must use POST/DELETE with JSON, never
   GET.
 - **Prices**: an item's `historicPrice` must be one of that item's own versions
@@ -89,10 +92,12 @@ yarn build           # production build
 - **Linked lists**: a linked binder/wishlist pair is kept in step by `lib/mirror.ts` (missing in the
   binder = wanted in the wishlist). Moves between lists run in a transaction (`inTransaction`).
 - **Portfolio**: call `updatePortfolio(user)` after any change to binder contents; its failure only
-  logs.
+  logs. It recomputes the totals from scratch at the latest prices (MongoDB works out the prices and sums):
+  don't turn it into a running sum, which would drift and keep old prices.
 - **Account deletion**: `deleteAccount` (`lib/db/account.ts`) deletes every user-owned collection in one transaction,
   and `exportAccount` returns all of it. A new collection holding user data must be added to both, and to
-  `tests/db/account.test.ts`. `getUserId` returns null for a session whose user was deleted.
+  `tests/db/account.test.ts`. `getUserId` returns null for a session whose user was deleted: writes always look
+  the account up, reads may trust a lookup of the last minute on the same instance (`accountExists`).
 - **Privacy**: `pages/privacy.tsx` lists the personal data, cookies, browser storage and providers. A change to any of
   them (a new field, host, cookie or storage key) updates the page and its date.
 - **Monitoring**: errors that are caught and logged go through `reportError`, not `console.error`, on the server.

@@ -113,6 +113,7 @@ The app runs on [http://localhost:5555](http://localhost:5555).
 | `yarn demo:generate` | Regenerate the static demo collection from the catalog.                                     |
 | `yarn db:setup`      | Add the validators and indexes of `scripts/collection-rules.mjs` (`--apply` to write).      |
 | `yarn typecheck`     | Type-check the project (`tsc --noEmit`).                                                    |
+| `yarn lint`          | Lint the project with ESLint (hooks dependencies, Next.js, TypeScript).                     |
 | `yarn test`          | All tests: unit, database (throwaway MongoDB) and offline.                                  |
 | `yarn test:unit`     | Unit tests only (`tests/*.test.ts`), no database needed.                                    |
 | `yarn test:offline`  | Offline-mode regression checks (`node --test`).                                             |
@@ -127,13 +128,13 @@ One-off maintenance scripts run directly with `node --env-file=.env scripts/<nam
 | --- | --- | --- |
 | Unit | `tests/*.test.ts` | Pure logic: prices, items, formatting, new lists, validation, set eras, TCGdex ids |
 | Database | `tests/db/` | `lib/db/` and every API route against a one-node MongoDB replica set (`mongodb-memory-server`) with the production validators and indexes; sign-in; demo mode following the server's rules |
-| Contract | `tests/contract.test.ts` | The scraper's document types still match `types/mongodb.ts` (needs `../collection-manager-backend`, skipped without it) |
+| Contract | `tests/contract.test.ts` | The scraper's document types still match `types/mongodb.ts` (needs `../collection-manager-backend`: skipped locally without it, required in CI) |
 | Offline | `tests/offline.test.cjs` | Offline snapshot reads, blocked writes, stream integrity, account isolation |
 | End-to-end | `e2e/` | Playwright on a production build, desktop and phone: creating a binder and adding cards, two users' isolation, the demo, offline browsing, downloading and deleting an account |
 
 `yarn test` runs the first four, `yarn test:e2e` the last (install its browser once with `npx playwright install chromium`). The first database run downloads a MongoDB binary. The end-to-end tests sign in by minting a session cookie with a test secret, so they need no Google account, and never touch the database in `.env`.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the typecheck, the tests with coverage (summary on the run page, report as an artifact) and the end-to-end journeys on every push to `main` and every pull request, and `yarn audit` on those and weekly. The contract test runs there only if the repository has a `BACKEND_TOKEN` secret: a fine-grained token with read-only Contents access to the backend repository.
+GitHub Actions (`.github/workflows/ci.yml`) runs the typecheck, the lint, the tests with coverage (summary on the run page, report as an artifact) and the end-to-end journeys on every push to `main` and every pull request, and `yarn audit` on those and weekly. The contract test needs a `BACKEND_TOKEN` secret, a fine-grained token with read-only Contents access to the backend repository: without it the run fails (pull requests from forks, which get no secrets, skip it).
 
 ## Project structure
 

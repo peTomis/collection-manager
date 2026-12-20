@@ -49,10 +49,12 @@ export const authOptions: NextAuthOptions = {
 // The user is always resolved from the session, never from the request.
 // Visitors without a session get null: their demo collection lives in the browser (lib/demo-collection.ts).
 // So does a session of a deleted account, which stays valid until it expires (on another device, say): it must not write a collection nobody owns.
+// Reads (GET) may skip the lookup for an account found in the last minute; anything else looks every time.
 export const getUserId = async (req: NextApiRequest, res: NextApiResponse): Promise<ObjectId | null> => {
   const session = await getServerSession(req, res, authOptions);
   const id = session?.user?.id;
   if (!id || !ObjectId.isValid(id)) return null;
   const user = new ObjectId(id);
-  return (await accountExists(user)) ? user : null;
+  const read = req.method === "GET" || req.method === "HEAD";
+  return (await accountExists(user, read)) ? user : null;
 };

@@ -19,14 +19,34 @@ export const exportAccount = async (user: ObjectId) => {
 
 // Every document of the user, in one transaction: a failure leaves the account whole, never half deleted.
 // The scraper only updates existing portfolios, so it doesn't bring this one back.
-export const deleteAccount = async (user: ObjectId): Promise<boolean> =>
-  inTransaction(async (db, session) => {
+export const deleteAccount = async (user: ObjectId): Promise<boolean> => {
+  const deleted = await inTransaction(async (db, session) => {
     for (const name of ["binder-items", "wishlist-items", "binders", "wishlists", "portfolios"]) {
       await db.collection(name).deleteMany({ user }, { session });
     }
     const { deletedCount } = await db.collection("users").deleteOne({ _id: user }, { session });
     return deletedCount === 1;
   });
+  seen.delete(String(user));
+  return deleted;
+};
 
-// Whether the account still exists: a session outlives its deleted account (JWTs are stateless) until it expires
-export const accountExists = async (user: ObjectId): Promise<boolean> => !!(await (await getDb()).collection("users").findOne({ _id: user }, { projection: { _id: 1 } }));
+// Accounts found in the last minute on this server instance, until when: reads may trust them without a lookup
+const seen = new Map<string, number>();
+const SEEN_MS = 60 * 1000;
+const SEEN_MAX = 10_000;
+
+// Whether the account still exists: a session outlives its deleted account (JWTs are stateless) until it expires.
+// recent: an account found in the last minute counts, for reads only. A read on another instance in the minute after a deletion
+// finds the collection already gone; a write always looks, so it never recreates a collection nobody owns.
+export const accountExists = async (user: ObjectId, recent = false): Promise<boolean> => {
+  const key = String(user);
+  if (recent && (seen.get(key) ?? 0) > Date.now()) return true;
+  const exists = !!(await (await getDb()).collection("users").findOne({ _id: user }, { projection: { _id: 1 } }));
+  if (!exists) seen.delete(key);
+  else {
+    if (seen.size >= SEEN_MAX) seen.clear();
+    seen.set(key, Date.now() + SEEN_MS);
+  }
+  return exists;
+};
