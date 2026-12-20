@@ -101,8 +101,7 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
   const background = (tile: MapTile) => {
     if (Math.abs(tile.change) < 0.2) return "rgb(var(--cm-paper))";
     const strength = Math.min(Math.abs(tile.change) / FULL_CHANGE, 1);
-    // The theme's map tints, scaled by its --cm-map-tint
-    return `color-mix(in oklch, var(${tile.change >= 0 ? "--cm-map-gain" : "--cm-map-loss"}) calc(${Math.round(10 + strength * 45)}% * var(--cm-map-tint)), rgb(var(--cm-paper)))`;
+    return `color-mix(in oklch, var(${tile.change >= 0 ? "--cm-gain" : "--cm-loss"}) ${Math.round(10 + strength * 45)}%, rgb(var(--cm-paper)))`;
   };
 
   return (
