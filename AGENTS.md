@@ -113,6 +113,26 @@ yarn build           # production build
 - **External URLs** from the database go into `href`/`src` only if they start with `https://`, and
   links open with `rel="noopener noreferrer"`.
 
+## Design artifacts
+
+The design lives in two claude.ai artifacts, and they must always describe the code as it is:
+
+- **binderly - website** (`https://claude.ai/artifact/T6vVVKuXcdcpdwTaUgS7aZ`): the screens. Pages Light, Dark and
+  Pokémon show what is shipped; the Concept page shows the next version, still to implement.
+- **binderly - system design** (`https://claude.ai/artifact/FzCgS6Kuuy5xUeyNWdPREn`): tokens, components (`components/atoms`,
+  shared organisms) and the README of the design system.
+
+Every change to the code is reported in the artifacts in the same task, before it is called done:
+
+- A screen that looks or behaves differently (layout, a new section, states, texts) updates its boards on the website
+  artifact, in every theme page it appears on. A concept that ships moves from the Concept page to the shipped pages.
+- A new or changed component, token or color updates the system design (its `components/<Name>/` README and preview,
+  `tokens.json`) and the copy of the tokens in the website artifact (`project/ds/binderly/tokens.json`).
+- A change with no visible effect (a refactor, a query, a test) needs no new board, but a rule the designs show (a limit,
+  a label, what a number means) changed in code changes there too.
+- Artifacts are edited with the claude-artifacts tools: read the type's `SKILL.md` first, change only the project's own
+  files, and say in the final report which boards and components were updated. If an artifact can't be updated, say so.
+
 ## Conventions
 
 - TypeScript `strict`. Imports use the `@/` alias.
