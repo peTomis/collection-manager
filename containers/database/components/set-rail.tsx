@@ -124,11 +124,11 @@ const SetRail = ({ sets, selected, owned, onSelect }: SetRailProps) => {
             type="button"
             onClick={() => onSelect(s)}
             className={cn(
-              "flex flex-none items-center gap-2 h-11 pl-2 pr-3 rounded-[10px] border bg-paper text-[13px] font-medium cursor-pointer",
+              "flex flex-none items-center gap-2 h-11 px-3 has-[img]:pl-2 rounded-[10px] border bg-paper text-[13px] font-medium cursor-pointer",
               s._id === selected?._id ? "border-ink" : "border-line"
             )}
           >
-            <SetIcon set={s} className="w-10 h-[22px]" />
+            <SetIcon set={s} collapse className="w-10 h-[22px]" />
             {s.name}
           </button>
         ))}

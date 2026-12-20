@@ -35,7 +35,7 @@ const SetHeader = ({ set, catalog, ownedCards, isOwned }: SetHeaderProps) => {
   return (
     <div className="flex flex-col flex-none gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
       <div className="flex items-center min-w-0 gap-5">
-        <SetIcon set={set} className="hidden lg:grid w-[84px] h-12" />
+        <SetIcon set={set} collapse className="hidden lg:grid w-[84px] h-12" />
         <div className="min-w-0">
           <h1 className="font-display font-semibold text-[30px] lg:text-[40px] leading-[1.05] tracking-[-0.03em] truncate" title={set.name}>
             {set.name}

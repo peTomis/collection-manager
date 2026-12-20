@@ -22,7 +22,7 @@ import { useAcquire } from "@/components/organisms/use-acquire";
 import { useDispatch, useSelector } from "@/redux/store";
 import { changeBinderItemQuantity, deleteBinderItem, moveBinderItem } from "@/redux/slices/binders";
 import { deleteWishlistItem, setWishlistItemTarget } from "@/redux/slices/wishlists";
-import { BinderItem, Card, CardVariant, HistoricPrice, ItemType, ListedOffer, Sealed, SealedVariant, VersionOffers, WishlistItem } from "@/types/mongodb";
+import { BinderItem, Card, CardVariant, CardVariantType, HistoricPrice, ItemType, ListedOffer, Sealed, SealedVariant, VersionOffers, WishlistItem } from "@/types/mongodb";
 import { Product, displayName, historicPriceKey, priceKey } from "@/containers/database/use-set-catalog";
 import type { Destination } from "@/containers/database/components/add-item-modal";
 import { dailyPrices, getPastPrice, getPrice, PricePeriod } from "@/lib/prices";
@@ -40,7 +40,8 @@ import { intlLocale, useT } from "@/lib/i18n";
 export type ItemDetailTarget =
   | { context: "binder"; item: BinderItem }
   | { context: "wishlist"; item: WishlistItem }
-  | { context: "database"; product: Product; prices: Map<string, HistoricPrice> };
+  // variant: the card version the database grid prices, opened first when it has a price
+  | { context: "database"; product: Product; prices: Map<string, HistoricPrice>; variant?: CardVariantType };
 
 interface ItemDetailProps {
   target: ItemDetailTarget | null;
@@ -98,11 +99,12 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
   const versions = useVersionPrices(user, kind, item, target.context === "database" ? target.prices : undefined);
 
   // Binders and wishlists hold one version; any version can be looked at, and the price, chart and offers follow it.
-  // The database starts from the first version with a price.
+  // The database starts from the first version with a price, of the variant its grid shows when there is one.
   const heldKey = target.context === "database" ? undefined : target.item.historicPrice && historicPriceKey(target.item.historicPrice);
   const [browsedKey, setBrowsedKey] = useState<string | undefined>(() => {
     if (target.context !== "database") return heldKey;
-    const first = variants.find((v) => target.prices.has(keyOf(v))) ?? variants[0];
+    const priced = variants.filter((v) => target.prices.has(keyOf(v)));
+    const first = priced.find((v) => "type" in v && v.type === target.variant) ?? priced[0] ?? variants[0];
     return first && keyOf(first);
   });
   const [period, setPeriod] = useState<PricePeriod>("1m");

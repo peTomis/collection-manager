@@ -357,6 +357,8 @@ const en = {
     noSetMatch: (query: string) => `No set matches “${query}”`,
     tabs: { all: "All", card: "Cards", sealed: "Sealed" },
     sorts: { number: "Card number", value: "Value" },
+    // The version picker's first option: each card at its cheapest version
+    cheapestVersion: "Cheapest",
     loadingSet: (set: string) => `Loading ${set}…`,
     // tab: the tab's label, null for all of them
     noProducts: (tab: string | null, set: string) => `No ${tab === null ? "products" : tab.toLowerCase()} in ${set}.`,

@@ -13,12 +13,12 @@ import AddItemModal, { Destination } from "./add-item-modal";
 import ChaseCards from "./chase-cards";
 
 // State
-import { ItemType, Set } from "@/types/mongodb";
+import { CardVariantType, ItemType, Set } from "@/types/mongodb";
 import { ItemSpecificType } from "@/types/constants";
 import { Placement, pricesByLanguage } from "@/lib/set-stats";
 import { Catalog, Product, displayName } from "../use-set-catalog";
 import { useSetImages } from "@/lib/tcgdex";
-import { cardNumberLabel, sealedTypeName } from "@/lib/items";
+import { cardNumberLabel, sealedTypeName, variantName } from "@/lib/items";
 import { eur } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Messages, useT } from "@/lib/i18n";
@@ -37,6 +37,19 @@ const FILTERS: Filter[] = ["all", "missing", "owned", "wanted"];
 type Sort = "number" | "value";
 
 const SORTS: Sort[] = ["number", "value"];
+
+// Which card version the grid prices: the cheapest of each card, or one variant (1st Edition, Shadowless, …)
+type Version = "cheapest" | CardVariantType;
+
+// Older and rarer printings first, as collectors list them
+const VARIANT_ORDER: CardVariantType[] = [
+  CardVariantType.FIRST_EDITION,
+  CardVariantType.SHADOWLESS,
+  CardVariantType.REGULAR,
+  CardVariantType.REVERSE_HOLO,
+  CardVariantType.ONE_STAR,
+  CardVariantType.TWO_STAR,
+];
 
 interface Row {
   product: Product;
@@ -78,18 +91,26 @@ const SetItems = ({ set, catalog, placed, openItem, onOpened }: SetItemsProps) =
   const [tab, setTab] = useState<Tab>("all");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("number");
+  const [version, setVersion] = useState<Version>("cheapest");
   const [adding, setAdding] = useState<{ product: Product; destination: Destination; variant?: number } | null>(null);
   const [viewing, setViewing] = useState<Product | null>(null);
   const [showAll, setShowAll] = useState(false);
   const images = useSetImages(set.tcgdex || undefined);
   const t = useT();
 
+  // The variants the set's cards are printed in: the picker shows only when there is more than one
+  const variants = useMemo(() => {
+    const present = new globalThis.Set(catalog?.cards.flatMap((c) => c.variants.map((v) => v.type)) ?? []);
+    return VARIANT_ORDER.filter((v) => present.has(v));
+  }, [catalog]);
+  const variant = version !== "cheapest" && variants.includes(version) ? version : undefined;
+
   const rows = useMemo(() => {
     if (!catalog) return [];
     const products: Product[] = [...catalog.cards.map((item) => ({ kind: ItemType.CARD as const, item })), ...catalog.sealed.map((item) => ({ kind: ItemType.SEALED as const, item }))];
     return products.map((product): Row => {
-      // The grid shows the cheapest version of each language, the add dialog lists them all
-      const prices = pricesByLanguage(catalog, product.item).map((p) => ({ language: p.language.toUpperCase(), price: p.price }));
+      // The grid shows the cheapest version of each language (of the picked variant, cards only), the add dialog lists them all
+      const prices = pricesByLanguage(catalog, product.item, product.kind === ItemType.CARD ? variant : undefined).map((p) => ({ language: p.language.toUpperCase(), price: p.price }));
       return {
         product,
         name: displayName(product),
@@ -102,7 +123,7 @@ const SetItems = ({ set, catalog, placed, openItem, onOpened }: SetItemsProps) =
     });
     // t is not read here, but names and types come from messages(): recompute them when the language changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, placed, set, images, t]);
+  }, [catalog, placed, set, images, variant, t]);
 
   const opened = useLatest(onOpened);
   useEffect(() => {
@@ -134,7 +155,18 @@ const SetItems = ({ set, catalog, placed, openItem, onOpened }: SetItemsProps) =
           <div role="group" aria-label={t.database.show} className="-mx-4 px-4 overflow-x-auto no-scrollbar lg:mx-0 lg:px-0">
             <Segmented className="w-max bg-paper" options={filterOptions} value={filter} onChange={setFilter} />
           </div>
-          <Select label={t.common.sort} value={sort} onChange={setSort} options={SORTS.map((s) => ({ value: s, label: t.database.sorts[s] }))} className="flex-none h-[38px] lg:h-9 lg:w-[200px]" />
+          <div className="flex gap-2.5">
+            {variants.length > 1 && (
+              <Select
+                label={t.common.version}
+                value={variant ?? "cheapest"}
+                onChange={setVersion}
+                options={[{ value: "cheapest" as Version, label: t.database.cheapestVersion }, ...variants.map((v) => ({ value: v as Version, label: variantName(v) ?? v }))]}
+                className="flex-1 min-w-0 h-[38px] lg:flex-none lg:h-9 lg:w-[220px]"
+              />
+            )}
+            <Select label={t.common.sort} value={sort} onChange={setSort} options={SORTS.map((s) => ({ value: s, label: t.database.sorts[s] }))} className="flex-1 min-w-0 h-[38px] lg:flex-none lg:h-9 lg:w-[200px]" />
+          </div>
         </div>
         <div className="flex gap-1.5 lg:flex-wrap overflow-x-auto no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0">
           {TABS.map((value) => {
@@ -188,7 +220,7 @@ const SetItems = ({ set, catalog, placed, openItem, onOpened }: SetItemsProps) =
       </div>
 
       <ItemDetail
-        target={viewing && catalog ? { context: "database", product: viewing, prices: catalog.prices } : null}
+        target={viewing && catalog ? { context: "database", product: viewing, prices: catalog.prices, variant } : null}
         onClose={() => setViewing(null)}
         onAdd={(destination, variant) => {
           if (viewing) setAdding({ product: viewing, destination, variant });

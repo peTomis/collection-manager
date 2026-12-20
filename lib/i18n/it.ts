@@ -412,6 +412,7 @@ const it: Messages = {
     noSetMatch: (query) => `Nessun set corrisponde a “${query}”`,
     tabs: { all: "Tutti", card: "Carte", sealed: "Sealed" },
     sorts: { number: "Numero carta", value: "Valore" },
+    cheapestVersion: "La più economica",
     loadingSet: (set) => `Caricamento di ${set}…`,
     noProducts: (tab, set) => (tab === null ? `Nessun prodotto in ${set}.` : `Niente in ${set} alla voce “${tab}”.`),
     ownedCount: (n) => `Posseduto ×${n}`,

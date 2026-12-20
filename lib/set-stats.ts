@@ -11,19 +11,19 @@ export const versionPrices = (catalog: Catalog, product: Card | Sealed): Histori
     .map((v) => catalog.prices.get(priceKey(product._id, v.language, "type" in v ? (v.type as CardVariantType) : undefined)))
     .filter((p): p is HistoricPrice => !!p && getPrice(p) > 0);
 
-// The cheapest version of a product today, or in one language; undefined when none has a price
-export const cheapestPrice = (catalog: Catalog, product: Card | Sealed, language?: Language) => {
+// The cheapest version of a product today, or in one language, or of one card variant; undefined when none has a price
+export const cheapestPrice = (catalog: Catalog, product: Card | Sealed, language?: Language, type?: CardVariantType) => {
   const prices = versionPrices(catalog, product)
-    .filter((p) => !language || p.language === language)
+    .filter((p) => (!language || p.language === language) && (!type || ("type" in p && p.type === type)))
     .map(getPrice);
   return prices.length ? Math.min(...prices) : undefined;
 };
 
 // The cheapest price of each language the product is sold in, in the order of its versions
-export const pricesByLanguage = (catalog: Catalog, product: Card | Sealed) => {
+export const pricesByLanguage = (catalog: Catalog, product: Card | Sealed, type?: CardVariantType) => {
   const languages = [...new globalThis.Set(product.variants.map((v) => v.language))];
   return languages.flatMap((language) => {
-    const price = cheapestPrice(catalog, product, language);
+    const price = cheapestPrice(catalog, product, language, type);
     return price === undefined ? [] : [{ language, price }];
   });
 };

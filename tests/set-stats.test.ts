@@ -42,6 +42,12 @@ describe("pricesByLanguage", () => {
       { language: IT, price: 300 },
     ]);
   });
+
+  test("with a variant, prices only that variant and leaves out languages without it", () => {
+    expect(pricesByLanguage(catalog, catalog.cards[0], FIRST)).toEqual([{ language: EN, price: 2000 }]);
+    expect(pricesByLanguage(catalog, catalog.cards[1], FIRST)).toEqual([]);
+    expect(cheapestPrice(catalog, catalog.cards[0], undefined, FIRST)).toBe(2000);
+  });
 });
 
 describe("costToComplete", () => {
