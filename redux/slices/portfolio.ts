@@ -1,6 +1,6 @@
 import { isOffline } from "@/lib/offline";
 import { apiFetch } from "@/lib/api-fetch";
-import { ItemType, Portfolio } from "@/types/mongodb";
+import { Portfolio } from "@/types/mongodb";
 import { createSlice, Dispatch } from "@reduxjs/toolkit";
 import { DEMO_USER } from "@/types/constants";
 import { getDemoPortfolio } from "@/lib/demo-collection";

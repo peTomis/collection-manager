@@ -80,7 +80,7 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
   const dispatch = useDispatch();
   const t = useT();
 
-  const tcgdexIds = new Map(sets.map((s) => [s._id, s.tcgdex]));
+  const tcgdexIds = useMemo(() => new Map(sets.map((s) => [s._id, s.tcgdex])), [sets]);
   const images = useSetsImages(binder.items.filter((i) => !isSealed(i)).map((i) => tcgdexIds.get(i.item?.set) ?? ""));
 
   const setId = binderSetId(binder);
@@ -122,7 +122,7 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
     };
 
     return all.filter((r) => !query || `${r.item.item?.name} ${r.set}`.toLowerCase().includes(query)).sort(compare[sort]);
-  }, [binder, sets, filter, sort, images]);
+  }, [binder, sets, filter, sort, images, numbered, tcgdexIds]);
 
   // In set order, the cards of the set without an item take an empty pocket of their own, filtered like the items
   const slots = useMemo((): Slot[] => {

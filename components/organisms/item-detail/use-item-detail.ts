@@ -75,6 +75,8 @@ export const useVersionPrices = (user: string | null, kind: ItemType, item: Card
     return () => {
       current = false;
     };
+    // The item's id names its versions: a new object for the same item must not fetch them again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, kind, item._id, known]);
 
   return known ?? fetched;

@@ -37,13 +37,13 @@ const WishlistsContainer = () => {
     dispatch(getSets());
     // Binders are the destination of "Got it"
     dispatch(getBinders(user));
-  }, [user]);
+  }, [user, dispatch]);
 
   // Keep the selected wishlist in sync with the latest fetch, falling back to the first one
   useEffect(() => {
     const current = wishlists.find((w) => w._id === wishlist?._id) ?? wishlists[0] ?? null;
     if (current !== wishlist) dispatch(setWishlist(current));
-  }, [wishlists]);
+  }, [wishlists, wishlist, dispatch]);
 
   // From the top bar alerts: the wishlist to open, and the item to show in it
   const router = useRouter();
@@ -52,6 +52,8 @@ const WishlistsContainer = () => {
   useEffect(() => {
     const target = queryWishlist && wishlists.find((w) => w._id === queryWishlist);
     if (target && target !== wishlist) dispatch(setWishlist(target));
+    // Only when the link or the lists change: with wishlist too, picking another list would jump back to the linked one
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wishlists, queryWishlist]);
 
   // Desktop: fixed to the viewport, only the items scroll. Mobile: a normal scrolling page.

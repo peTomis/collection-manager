@@ -85,7 +85,7 @@ const Topbar = () => {
   const dispatch = useDispatch();
   React.useEffect(() => {
     if (user && !wishlistsLoaded) dispatch(getWishlists(user));
-  }, [user]);
+  }, [user, wishlistsLoaded, dispatch]);
   const hits = wishlists.flatMap((w) => w.items.filter(targetHit).map((item) => ({ item, wishlist: w })));
   const alerts = hits.length;
   const [alertsOpen, setAlertsOpen] = React.useState(false);
@@ -93,7 +93,7 @@ const Topbar = () => {
   // Set logos for the list
   React.useEffect(() => {
     if (alertsOpen && user && !setsLoaded) dispatch(getSets());
-  }, [alertsOpen]);
+  }, [alertsOpen, user, setsLoaded, dispatch]);
 
   const current = NAV.find((n) => isActive(pathname, n.href));
   const title = current ? current.label(t) : "";

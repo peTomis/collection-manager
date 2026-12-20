@@ -1,6 +1,7 @@
 import EditButton from "@/components/atoms/edit-button";
 // Libraries
 import { useEffect, useMemo, useState } from "react";
+import { useLatest } from "@/lib/use-latest";
 import Link from "next/link";
 
 // Components
@@ -53,13 +54,14 @@ const WishlistItems = ({ wishlist, openItem, onOpened }: WishlistItemsProps) => 
   const [viewing, setViewing] = useState<WishlistItem | null>(null);
   const [view, setView] = useState<View>("ladder");
 
+  const opened = useLatest(onOpened);
   useEffect(() => {
     if (!openItem) return;
     const item = wishlist.items.find((i) => i._id === openItem);
     if (!item) return;
     setViewing(item);
-    onOpened?.();
-  }, [openItem, wishlist]);
+    opened.current?.();
+  }, [openItem, wishlist, opened]);
 
   const { sets } = useSelector((state) => state.sets);
   const { binders } = useSelector((state) => state.binders);

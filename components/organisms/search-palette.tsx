@@ -84,7 +84,7 @@ const SearchPalette = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     if (!loaded) dispatch(getSets());
     if (!bindersLoaded) dispatch(getBinders(user));
     if (!wishlistsLoaded) dispatch(getWishlists(user));
-  }, [open, user]);
+  }, [open, user, loaded, bindersLoaded, wishlistsLoaded, dispatch]);
 
   // Search as the user types, once they pause
   const q = query.trim();
@@ -170,6 +170,8 @@ const SearchPalette = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         })),
     ];
     return list;
+    // t is not read here, but sealed types come from messages(): recompute them when the language changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [results, sets, binders, wishlists, q, t]);
 
   useEffect(() => setActive(0), [items]);

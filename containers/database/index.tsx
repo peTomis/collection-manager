@@ -41,7 +41,7 @@ const DatabaseContainer = () => {
     // Destinations of "+ Binder" and "+ Wishlist", and what the user already owns
     dispatch(getBinders(user));
     dispatch(getWishlists(user));
-  }, [user]);
+  }, [user, dispatch]);
 
   // Open the searched set, otherwise Base Set (or the oldest one) until the user picks one
   useEffect(() => {
@@ -50,6 +50,8 @@ const DatabaseContainer = () => {
     else if (!set && sets.length) dispatch(setSet(sets.find((s) => s.tcgdex === DEFAULT_SET) ?? sets[0]));
     // Only a set: nothing else to open, so the URL can go back to /database
     if (searched && !queryItem) router.replace("/database", undefined, { shallow: true });
+    // Only when the sets load or the search changes: with set too, picking another set would jump back to the searched one
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sets, querySet]);
 
   const catalog = useSetCatalog(user, set?._id);

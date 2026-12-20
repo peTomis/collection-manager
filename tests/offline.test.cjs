@@ -197,7 +197,7 @@ async function runExportAPI(requestedUser, owner = "owner", limited = false) {
   const client = {
     db: () => ({
       collection: (name) => ({
-        find: (filter) => ({
+        find: () => ({
           toArray: async () => {
             dbReads.push(name);
             if (name === "cards") return [card];

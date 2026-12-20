@@ -1,6 +1,7 @@
 import EditButton from "@/components/atoms/edit-button";
 // Libraries
 import { useEffect, useMemo, useState } from "react";
+import { useLatest } from "@/lib/use-latest";
 
 // Components
 import CardArt from "@/components/atoms/card-art";
@@ -94,16 +95,19 @@ const SetItems = ({ set, catalog, placed, openItem, onOpened }: SetItemsProps) =
         image: product.kind === ItemType.CARD ? images.get(product.item.number) : undefined,
       };
     });
+    // t is not read here, but names and types come from messages(): recompute them when the language changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalog, placed, set, images, t]);
 
+  const opened = useLatest(onOpened);
   useEffect(() => {
     if (!catalog || !openItem) return;
     const card = catalog.cards.find((c) => c._id === openItem);
     const sealed = catalog.sealed.find((s) => s._id === openItem);
     if (card) setViewing({ kind: ItemType.CARD, item: card });
     else if (sealed) setViewing({ kind: ItemType.SEALED, item: sealed });
-    onOpened?.();
-  }, [catalog, openItem]);
+    opened.current?.();
+  }, [catalog, openItem, opened]);
 
   const counts = new Map(TABS.map((tab) => [tab, rows.filter((r) => matches(r.product, tab) && matchesFilter(r, filter)).length]));
   const inTab = rows.filter((r) => matches(r.product, tab));

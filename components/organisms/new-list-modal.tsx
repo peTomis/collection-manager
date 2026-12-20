@@ -117,7 +117,10 @@ const NewListModal = ({ open, onClose, type: initialType, switchable, set: initi
   // What the set has to offer, and what of it is chosen (the first option when nothing chosen is on offer)
   const availableLanguages = useMemo(() => (catalog ? languagesOf(catalog, scope) : []), [catalog, scope]);
   const langs = pickAvailable(languages, availableLanguages.map((l) => l.value));
-  const availableVersions = useMemo(() => (catalog ? versionsOf(catalog, langs) : []), [catalog, langs.join()]);
+  // langs is a new array on every render: the versions depend on its contents
+  const langsKey = langs.join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const availableVersions = useMemo(() => (catalog ? versionsOf(catalog, langs) : []), [catalog, langsKey]);
   const vers = pickAvailable(versions, availableVersions);
 
   const ownedBySet = useMemo(() => ownedCountBySet(binders), [binders]);

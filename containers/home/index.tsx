@@ -39,7 +39,7 @@ const HomeContainer = () => {
     dispatch(getBinders(user));
     dispatch(getWishlists(user));
     dispatch(getSets());
-  }, [user]);
+  }, [user, dispatch]);
 
   return (
     <main className="flex flex-col min-h-screen font-geist text-ink">

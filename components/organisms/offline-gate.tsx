@@ -14,7 +14,6 @@ export default function OfflineGate({ children }: { children: ReactNode }) {
   const dispatch = useDispatch();
   const t = useT();
   const offline = useOffline();
-  const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     let current = true;
@@ -28,13 +27,9 @@ export default function OfflineGate({ children }: { children: ReactNode }) {
         }
         const saved = await offlineStore<OfflineIndex>(`${meta.id}:index`);
         if (!saved) throw new Error("The offline download is no longer available on this device. Reconnect and download it again.");
-        if (current) {
-          dispatch(setUser(meta.user));
-          setReady(true);
-        }
+        if (current) dispatch(setUser(meta.user));
       } else if (status !== "loading" && current) {
         dispatch(setUser(session?.user?.id ?? DEMO_USER));
-        setReady(true);
       }
     };
     restore().catch((error) => current && setError(error.message));

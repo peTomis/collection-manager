@@ -36,13 +36,13 @@ const BindersContainer = () => {
     dispatch(getSets());
     // The wishlist a binder is linked to
     dispatch(getWishlists(user));
-  }, [user]);
+  }, [user, dispatch]);
 
   // Keep the selected binder in sync with the latest fetch, falling back to the first one
   useEffect(() => {
     const current = binders.find((b) => b._id === binder?._id) ?? binders[0] ?? null;
     if (current !== binder) dispatch(setBinder(current));
-  }, [binders]);
+  }, [binders, binder, dispatch]);
 
   // Desktop: fixed to the viewport, only the list scrolls and the binder pages fit. Mobile: a normal scrolling page.
   return (

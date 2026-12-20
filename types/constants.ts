@@ -1,4 +1,4 @@
-import { HistoricPrice, ItemType, Language } from "./mongodb";
+import { HistoricPrice, Language } from "./mongodb";
 
 // Visitors who are not signed in use the demo collection, kept in their browser (lib/demo-collection.ts).
 export const DEMO_USER = "demo";
