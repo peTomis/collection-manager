@@ -238,8 +238,6 @@ const en = {
     allAlerts: "All alerts →",
     valueMap: "Where your value sits",
     concentration: (name: string, percent: number) => `${name} alone is ${percent}% of everything you own.`,
-    mapLens: "Colour the map by",
-    lenses: { change: "Change", value: "Value" },
     mapNote: "Each tile is sized by its value. Small items are grouped.",
     moreCards: (n: number) => `${n} more cards`,
     moreSealed: (n: number) => `${n} more sealed`,

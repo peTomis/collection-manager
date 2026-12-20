@@ -18,8 +18,6 @@ import { eur, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
-type Lens = "change" | "value";
-
 // Group header height and the group's padding and border, in px
 const HEAD = 28;
 const INSET = 4;
@@ -29,8 +27,6 @@ const FULL_CHANGE = 15;
 const ART_SHARE = 0.05;
 // A binder smaller than this on screen (its tiles' area, in px²) is one tile: its items would be too small to tell apart
 const MIN_SPLIT_AREA = 45000;
-const GOLD = "oklch(0.6 0.13 75)";
-const IRIS = "oklch(0.55 0.13 295)";
 
 interface ValueMapProps {
   // Days before today the change is measured from
@@ -52,9 +48,8 @@ const useWidth = () => {
   return { ref, width };
 };
 
-// Where the collection's value sits: a treemap of the binders, and in each its items, sized by value and coloured by change or value
+// Where the collection's value sits: a treemap of the binders, and in each its items, sized by value and coloured by change
 const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
-  const [lens, setLens] = useState<Lens>("change");
   const [viewing, setViewing] = useState<BinderItem | null>(null);
   // The item under the mouse and where the pointer is in the map, for the tooltip
   const [hover, setHover] = useState<{ tile: MapTile; x: number; y: number } | null>(null);
@@ -67,7 +62,6 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
 
   const groups = useMemo(() => valueMap(binders, daysAgo), [binders, daysAgo]);
   const largest = largestShare(groups);
-  const maxValue = Math.max(1, ...groups.flatMap((g) => g.tiles.map((tile) => tile.value)));
 
   const layout = useMemo(
     () =>
@@ -104,11 +98,7 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
     return tile.rest!.sealed ? t.home.moreSealed(tile.rest!.count) : t.home.moreCards(tile.rest!.count);
   };
 
-  const background = (tile: MapTile, sealed: boolean) => {
-    if (lens === "value") {
-      const strength = Math.max(0, Math.min(Math.log10(Math.max(1, tile.value)) / Math.log10(maxValue), 1));
-      return `color-mix(in oklch, ${sealed ? IRIS : GOLD} ${Math.round(10 + strength * 40)}%, rgb(var(--cm-paper)))`;
-    }
+  const background = (tile: MapTile) => {
     if (Math.abs(tile.change) < 0.2) return "rgb(var(--cm-paper))";
     const strength = Math.min(Math.abs(tile.change) / FULL_CHANGE, 1);
     return `color-mix(in oklch, var(${tile.change >= 0 ? "--cm-gain" : "--cm-loss"}) ${Math.round(10 + strength * 45)}%, rgb(var(--cm-paper)))`;
@@ -122,19 +112,6 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
           {largest && (
             <p className="mt-1 text-[13px] text-ink-muted">{t.home.concentration(largest.item.item?.name ?? largest.item.name, Math.round(largest.share * 100))}</p>
           )}
-        </div>
-        <div role="group" aria-label={t.home.mapLens} className="flex gap-0.5 p-[3px] border border-line rounded-[10px] bg-canvas">
-          {(["change", "value"] as Lens[]).map((l) => (
-            <button
-              key={l}
-              type="button"
-              aria-pressed={lens === l}
-              onClick={() => setLens(l)}
-              className={cn("h-8 px-3 rounded-[7px] text-[13px] font-medium cursor-pointer", lens === l ? "bg-fill text-on-fill" : "text-ink-muted hover:text-ink")}
-            >
-              {t.home.lenses[l]}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -166,7 +143,6 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
                     // A short tile has room for one line of name
                     const tall = big || tile.h > 72;
                     const aria = `${name}, ${eur(tile.data.value)}, ${pct(tile.data.change)} ${since}`;
-                    const tileSealed = tile.data.item ? tile.data.item.type === ItemType.SEALED : tile.data.whole ? tile.data.whole.kind === "sealed" : tile.data.rest!.sealed;
                     return (
                       <button
                         key={tile.data.id}
@@ -190,7 +166,7 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
                           top: HEAD + tile.y + 1,
                           width: Math.max(0, tile.w - 2),
                           height: Math.max(0, tile.h - 2),
-                          background: background(tile.data, tileSealed),
+                          background: background(tile.data),
                         }}
                       >
                         {withArt(tile.data, g.data) && art(tile.data.item!)}
@@ -237,14 +213,12 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
       {groups.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
           <span>{t.home.mapNote}</span>
-          {lens === "change" && (
-            <span className="flex items-center gap-2">
-              <span className="font-geist-mono">{pct(-FULL_CHANGE)}</span>
-              <span className="w-24 h-2 rounded-sm bg-[linear-gradient(90deg,var(--cm-loss),rgb(var(--cm-paper)),var(--cm-gain))]" />
-              <span className="font-geist-mono">{pct(FULL_CHANGE)}</span>
-              <span>{since}</span>
-            </span>
-          )}
+          <span className="flex items-center gap-2">
+            <span className="font-geist-mono">{pct(-FULL_CHANGE)}</span>
+            <span className="w-24 h-2 rounded-sm bg-[linear-gradient(90deg,var(--cm-loss),rgb(var(--cm-paper)),var(--cm-gain))]" />
+            <span className="font-geist-mono">{pct(FULL_CHANGE)}</span>
+            <span>{since}</span>
+          </span>
         </div>
       )}
 

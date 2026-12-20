@@ -294,8 +294,6 @@ const it: Messages = {
     allAlerts: "Tutti gli avvisi →",
     valueMap: "Dove sta il tuo valore",
     concentration: (name, percent) => `${name} da solo vale il ${percent}% di tutto ciò che possiedi.`,
-    mapLens: "Colora la mappa per",
-    lenses: { change: "Variazione", value: "Valore" },
     mapNote: "Ogni riquadro è grande quanto il suo valore. Gli elementi piccoli sono raggruppati.",
     moreCards: (n) => `altre ${n} carte`,
     moreSealed: (n) => `altri ${n} sealed`,
