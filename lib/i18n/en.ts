@@ -243,6 +243,7 @@ const en = {
     mapNote: "Each tile is sized by its value. Small items are grouped.",
     moreCards: (n: number) => `${n} more cards`,
     moreSealed: (n: number) => `${n} more sealed`,
+    binderItems: { cards: (n: number) => `${n} cards`, sealed: (n: number) => `${n} sealed`, items: (n: number) => `${n} items` },
     moreItems: (n: number) => `${n} more items`,
     sinceDay: (date: string) => `since ${date}`,
     noMap: "Add items to your binders to see where their value sits.",

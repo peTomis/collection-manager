@@ -3,14 +3,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 // Components
+import CardArt from "@/components/atoms/card-art";
+import SealedArt from "@/components/atoms/sealed-art";
 import ItemDetail from "@/components/organisms/item-detail";
 
 // State
 import { useDispatch, useSelector } from "@/redux/store";
 import { setBinder } from "@/redux/slices/binders";
-import { BinderItem, ItemType } from "@/types/mongodb";
+import { BinderItem, Card, ItemType, Sealed } from "@/types/mongodb";
 import { squarify } from "@/lib/treemap";
-import { largestShare, MapTile, valueMap } from "@/lib/value-map";
+import { largestShare, layoutTiles, MapGroup, MapTile, valueMap, wholeBinder } from "@/lib/value-map";
+import { useSetsImages } from "@/lib/tcgdex";
 import { eur, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
@@ -22,6 +25,10 @@ const HEAD = 28;
 const INSET = 4;
 // Past this change a tile has its strongest colour
 const FULL_CHANGE = 15;
+// Below this share of its binder a tile is too small for the item's art to read
+const ART_SHARE = 0.05;
+// A binder smaller than this on screen (its tiles' area, in px²) is one tile: its items would be too small to tell apart
+const MIN_SPLIT_AREA = 45000;
 const GOLD = "oklch(0.6 0.13 75)";
 const IRIS = "oklch(0.55 0.13 295)";
 
@@ -49,7 +56,10 @@ const useWidth = () => {
 const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
   const [lens, setLens] = useState<Lens>("change");
   const [viewing, setViewing] = useState<BinderItem | null>(null);
+  // The item under the mouse and where the pointer is in the map, for the tooltip
+  const [hover, setHover] = useState<{ tile: MapTile; x: number; y: number } | null>(null);
   const { binders } = useSelector((state) => state.binders);
+  const { sets } = useSelector((state) => state.sets);
   const dispatch = useDispatch();
   const t = useT();
   const { ref, width } = useWidth();
@@ -64,18 +74,35 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
       squarify(
         groups.map((g) => ({ value: g.value, data: g })),
         { x: 0, y: 0, w: width, h: height }
-      ).map((g) => ({
-        ...g,
-        tiles: squarify(
-          g.data.tiles.map((tile) => ({ value: tile.value, data: tile })),
-          { x: 0, y: 0, w: Math.max(0, g.w - 2 * INSET), h: Math.max(0, g.h - 2 * INSET - HEAD) }
-        ),
-      })),
+      ).map((g) => {
+        const box = { x: 0, y: 0, w: Math.max(0, g.w - 2 * INSET), h: Math.max(0, g.h - 2 * INSET - HEAD) };
+        // The grouped small items close the binder, in its bottom right corner
+        const tiles = box.w * box.h < MIN_SPLIT_AREA ? squarify([{ value: g.data.value, data: wholeBinder(g.data) }], box) : layoutTiles(g.data, box);
+        return { ...g, tiles };
+      }),
     [groups, width, height]
   );
 
-  const tileName = (tile: MapTile) =>
-    tile.item ? (tile.item.item?.name ?? tile.item.name) : tile.rest!.sealed ? t.home.moreSealed(tile.rest!.count) : t.home.moreCards(tile.rest!.count);
+  // The item's art, faint behind the tiles large enough to show it: the TCGdex image of a card, the local image of a sealed product
+  const tcgdex = (item: BinderItem) => (item.type === ItemType.CARD ? sets.find((s) => s._id === (item.item as Card)?.set)?.tcgdex || undefined : undefined);
+  const withArt = (tile: MapTile, group: MapGroup) => !!tile.item && tile.value >= group.value * ART_SHARE;
+  const images = useSetsImages(groups.flatMap((g) => g.tiles.map((tile) => (withArt(tile, g) && tcgdex(tile.item!)) || "")));
+  const art = (item: BinderItem) => {
+    if (item.type === ItemType.SEALED) {
+      const path = (item.item as Sealed)?.path;
+      return path ? <SealedArt path={path} alt="" className="bg-transparent object-cover opacity-5" /> : null;
+    }
+    const set = tcgdex(item);
+    const number = (item.item as Card)?.number;
+    const image = set && number !== undefined ? images.get(set)?.get(number) : undefined;
+    return image ? <CardArt image={image} alt="" className="opacity-5" /> : null;
+  };
+
+  const tileName = (tile: MapTile) => {
+    if (tile.item) return tile.item.item?.name ?? tile.item.name;
+    if (tile.whole) return t.home.binderItems[tile.whole.kind](tile.whole.count);
+    return tile.rest!.sealed ? t.home.moreSealed(tile.rest!.count) : t.home.moreCards(tile.rest!.count);
+  };
 
   const background = (tile: MapTile, sealed: boolean) => {
     if (lens === "value") {
@@ -136,16 +163,27 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
                     const name = tileName(tile.data);
                     const label = tile.w > 92 && tile.h > 52;
                     const big = tile.w > 200 && tile.h > 120;
+                    // A short tile has room for one line of name
+                    const tall = big || tile.h > 72;
                     const aria = `${name}, ${eur(tile.data.value)}, ${pct(tile.data.change)} ${since}`;
-                    const tileSealed = tile.data.item ? tile.data.item.type === ItemType.SEALED : tile.data.rest!.sealed;
+                    const tileSealed = tile.data.item ? tile.data.item.type === ItemType.SEALED : tile.data.whole ? tile.data.whole.kind === "sealed" : tile.data.rest!.sealed;
                     return (
                       <button
                         key={tile.data.id}
                         type="button"
                         aria-label={aria}
-                        title={aria}
+                        title={tile.data.item ? undefined : aria}
                         disabled={!tile.data.item}
-                        onClick={() => tile.data.item && setViewing(tile.data.item)}
+                        onClick={() => {
+                          setHover(null);
+                          if (tile.data.item) setViewing(tile.data.item);
+                        }}
+                        onPointerMove={(e) => {
+                          if (!tile.data.item || e.pointerType !== "mouse" || !ref.current) return;
+                          const box = ref.current.getBoundingClientRect();
+                          setHover({ tile: tile.data, x: e.clientX - box.left, y: e.clientY - box.top });
+                        }}
+                        onPointerLeave={() => setHover(null)}
                         className="absolute flex flex-col justify-between p-2 overflow-hidden text-left transition-colors duration-300 border rounded-md cursor-pointer border-line disabled:cursor-default hover:brightness-[0.97] motion-reduce:transition-none"
                         style={{
                           left: tile.x + 1,
@@ -155,11 +193,15 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
                           background: background(tile.data, tileSealed),
                         }}
                       >
+                        {withArt(tile.data, g.data) && art(tile.data.item!)}
                         {label && (
                           <>
-                            <span className={cn("font-medium leading-tight line-clamp-2", big ? "font-display text-xl tracking-[-0.02em]" : "text-[13px]")}>{name}</span>
-                            <span className="font-geist-mono text-xs">
-                              <span>{eur(tile.data.value)}</span>{" "}
+                            <span className={cn("relative font-medium leading-tight", tall ? "line-clamp-2" : "line-clamp-1", big ? "font-display text-xl tracking-[-0.02em]" : "text-[13px]")}>
+                              {name}
+                            </span>
+                            {/* One line: the change wraps out of sight when the tile is too narrow for it (the label still says it) */}
+                            <span className="relative flex flex-wrap h-4 overflow-hidden font-geist-mono text-xs leading-4 gap-x-[1ch]">
+                              <span>{eur(tile.data.value)}</span>
                               <span className={cn(Math.abs(tile.data.change) < 0.2 ? "text-ink-muted" : tile.data.change >= 0 ? "text-gain" : "text-loss")}>{pct(tile.data.change)}</span>
                             </span>
                           </>
@@ -171,6 +213,25 @@ const ValueMap = ({ daysAgo, since }: ValueMapProps) => {
               </div>
             );
           })}
+        {/* What a tile is, for the ones too small to say it: follows the mouse, on the side with room */}
+        {hover && (
+          <div
+            aria-hidden
+            className="absolute z-10 hidden px-2.5 py-1.5 rounded-lg border border-line bg-paper shadow-[0_4px_14px_rgba(0,0,0,.12)] pointer-events-none whitespace-nowrap lg:block"
+            style={{
+              left: hover.x,
+              top: hover.y,
+              transform: `translate(${hover.x > width * 0.65 ? "calc(-100% - 14px)" : "14px"}, ${hover.y > height * 0.7 ? "calc(-100% - 14px)" : "14px"})`,
+            }}
+          >
+            <div className="text-[13px] font-medium text-ink">{tileName(hover.tile)}</div>
+            <div className="flex gap-x-[1ch] font-geist-mono text-xs">
+              <span>{eur(hover.tile.value)}</span>
+              <span className={cn(Math.abs(hover.tile.change) < 0.2 ? "text-ink-muted" : hover.tile.change >= 0 ? "text-gain" : "text-loss")}>{pct(hover.tile.change)}</span>
+              <span className="font-sans text-ink-muted">{since}</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {groups.length > 0 && (

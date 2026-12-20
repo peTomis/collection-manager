@@ -299,6 +299,7 @@ const it: Messages = {
     mapNote: "Ogni riquadro è grande quanto il suo valore. Gli elementi piccoli sono raggruppati.",
     moreCards: (n) => `altre ${n} carte`,
     moreSealed: (n) => `altri ${n} sealed`,
+    binderItems: { cards: (n) => `${n} carte`, sealed: (n) => `${n} sealed`, items: (n) => `${n} elementi` },
     moreItems: (n) => `altri ${n} elementi`,
     sinceDay: (date) => `dal ${date}`,
     noMap: "Aggiungi elementi ai tuoi binder per vedere dove sta il loro valore.",
