@@ -13,6 +13,8 @@ import { useT } from "@/lib/i18n";
 interface SetRailProps {
   sets: Set[];
   selected: Set | null;
+  // Cards owned per set, for each set's progress
+  owned?: Map<string, number>;
   onSelect: (set: Set) => void;
 }
 
@@ -43,9 +45,11 @@ export const filterSets = (sets: Set[], query: string) => {
   return q ? sets.filter((s) => s.name.toLowerCase().includes(q)) : sets;
 };
 
-// One set in a list: logo, name, year and cards, and how many items it has
-export const SetRow = ({ set, selected, onSelect }: { set: Set; selected: boolean; onSelect: () => void }) => {
+// One set in a list: logo, name, year and cards, and how many items it has. With `owned`, how many of its cards the user has instead, and a progress bar.
+export const SetRow = ({ set, selected, owned, onSelect }: { set: Set; selected: boolean; owned?: number; onSelect: () => void }) => {
   const t = useT();
+  const total = set.cards || set.counts?.cards || 0;
+  const have = Math.min(owned ?? 0, total);
   return (
     <button
       type="button"
@@ -60,15 +64,26 @@ export const SetRow = ({ set, selected, onSelect }: { set: Set; selected: boolea
         <div className="text-sm font-medium truncate">{set.name}</div>
         <div className="text-xs text-ink-muted mt-0.5">{[year(set), set.cards && t.common.cardsCount(set.cards)].filter(Boolean).join(" · ")}</div>
       </div>
-      <span className="font-geist-mono text-xs text-ink-muted" title={t.database.setSizeTitle}>
-        {setSize(set) || ""}
-      </span>
+      {owned === undefined ? (
+        <span className="font-geist-mono text-xs text-ink-muted" title={t.database.setSizeTitle}>
+          {setSize(set) || ""}
+        </span>
+      ) : (
+        <span className="font-geist-mono text-xs text-ink-muted" title={t.database.setOwned(have, total)}>
+          <span className={cn(have > 0 && "text-ink font-medium")}>{have}</span>/{total}
+        </span>
+      )}
+      {owned !== undefined && total > 0 && (
+        <span className="col-start-2 col-span-2 h-[3px] -mt-1 rounded-sm overflow-hidden bg-chip" aria-hidden>
+          <span className={cn("block h-full", selected ? "bg-fill" : "bg-ink-muted/55")} style={{ width: `${(have / total) * 100}%` }} />
+        </span>
+      )}
     </button>
   );
 };
 
 // Sets under a heading per era (Wizards of the Coast, EX, …), in the order given
-export const SetList = ({ sets, selected, onSelect, query }: { sets: Set[]; selected?: string; onSelect: (set: Set) => void; query: string }) => {
+export const SetList = ({ sets, selected, owned, onSelect, query }: { sets: Set[]; selected?: string; owned?: Map<string, number>; onSelect: (set: Set) => void; query: string }) => {
   const t = useT();
   return (
     <>
@@ -76,7 +91,7 @@ export const SetList = ({ sets, selected, onSelect, query }: { sets: Set[]; sele
         <div key={`${group.era}-${i}`}>
           <div className={cn("px-2 pb-2 font-geist-mono font-medium text-xs tracking-[.08em] uppercase text-ink-muted", i === 0 ? "pt-3.5" : "pt-[22px]")}>{group.era}</div>
           {group.sets.map((s) => (
-            <SetRow key={s._id} set={s} selected={s._id === selected} onSelect={() => onSelect(s)} />
+            <SetRow key={s._id} set={s} selected={s._id === selected} owned={owned && (owned.get(s._id) ?? 0)} onSelect={() => onSelect(s)} />
           ))}
         </div>
       ))}
@@ -86,7 +101,7 @@ export const SetList = ({ sets, selected, onSelect, query }: { sets: Set[]; sele
 };
 
 // Desktop: a searchable list of sets in the left rail. Mobile: a row of set chips.
-const SetRail = ({ sets, selected, onSelect }: SetRailProps) => {
+const SetRail = ({ sets, selected, owned, onSelect }: SetRailProps) => {
   const [query, setQuery] = useState("");
   const filtered = filterSets(sets, query);
 
@@ -98,7 +113,7 @@ const SetRail = ({ sets, selected, onSelect }: SetRailProps) => {
           <SetSearch value={query} onChange={setQuery} />
         </div>
         <div className="flex-1 min-h-0 px-4 overflow-y-auto pb-7">
-          <SetList sets={filtered} selected={selected?._id} onSelect={onSelect} query={query} />
+          <SetList sets={filtered} selected={selected?._id} owned={owned} onSelect={onSelect} query={query} />
         </div>
       </aside>
 

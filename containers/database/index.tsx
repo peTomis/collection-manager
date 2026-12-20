@@ -8,13 +8,14 @@ import { getBinders } from "@/redux/slices/binders";
 import { getWishlists } from "@/redux/slices/wishlists";
 import { getSets, setSet } from "@/redux/slices/sets";
 import { useSetCatalog } from "./use-set-catalog";
-import { isOwned } from "@/lib/items";
+import { ownedCardsBySet, placements } from "@/lib/set-stats";
 import { useT } from "@/lib/i18n";
 
 // Components
 import Topbar from "@/components/organisms/topbar";
 import SetRail from "./components/set-rail";
 import SetHeader from "./components/set-header";
+import SetIndex from "./components/set-index";
 import SetItems from "./components/set-items";
 
 // TCGdex id of Base Set, the set the database opens on
@@ -25,6 +26,7 @@ const DatabaseContainer = () => {
   // Oldest first, as the store keeps them
   const { set, sets, loaded } = useSelector((state) => state.sets);
   const { binders } = useSelector((state) => state.binders);
+  const { wishlists } = useSelector((state) => state.wishlists);
 
   const dispatch = useDispatch();
   const router = useRouter();
@@ -52,31 +54,27 @@ const DatabaseContainer = () => {
 
   const catalog = useSetCatalog(user, set?._id);
 
-  // Quantity owned per item across all binders, for the "Owned ×N" badges
-  const owned = useMemo(() => {
-    const byItem = new Map<string, number>();
-    for (const item of binders.flatMap((b) => b.items).filter(isOwned)) {
-      const id = item.item?._id;
-      if (id) byItem.set(id, (byItem.get(id) ?? 0) + item.quantity);
-    }
-    return byItem;
-  }, [binders]);
+  // Where each item is owned and wanted, for the badges and the filters; cards owned per set, for the progress
+  const placed = useMemo(() => placements(binders, wishlists), [binders, wishlists]);
+  const ownedBySet = useMemo(() => ownedCardsBySet(binders), [binders]);
+  const isOwned = (id: string) => !!placed.get(id)?.owned.length;
 
-  // Desktop: fixed to the viewport, only the rail and the products scroll. Mobile: a normal scrolling page.
+  // Desktop: fixed to the viewport, the rail and the set scroll on their own. Mobile: a normal scrolling page.
   return (
     <main className="flex flex-col min-h-screen lg:w-screen lg:h-dvh lg:overflow-hidden font-geist text-ink">
       <Topbar />
       <div className="flex flex-col flex-1 w-full lg:min-h-0 max-w-[1440px] mx-auto lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-        <SetRail sets={sets} selected={set} onSelect={(s) => dispatch(setSet(s))} />
-        <section className="flex flex-col flex-1 min-w-0 px-4 pt-4 lg:min-h-0 lg:px-9 lg:pt-7">
+        <SetRail sets={sets} selected={set} owned={ownedBySet} onSelect={(s) => dispatch(setSet(s))} />
+        <section className="flex flex-col flex-1 min-w-0 px-4 pt-4 lg:min-h-0 lg:overflow-y-auto lg:px-9 lg:pt-7">
           {set ? (
             <>
-              <SetHeader set={set} catalog={catalog} />
+              <SetHeader set={set} catalog={catalog} ownedCards={ownedBySet.get(set._id) ?? 0} isOwned={isOwned} />
+              <SetIndex set={set} catalog={catalog} />
               <SetItems
                 key={set._id}
                 set={set}
                 catalog={catalog}
-                owned={owned}
+                placed={placed}
                 openItem={set._id === querySet ? queryItem : undefined}
                 onOpened={() => router.replace("/database", undefined, { shallow: true })}
               />
