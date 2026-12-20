@@ -31,6 +31,7 @@ import { fontVariables } from "@/lib/fonts";
 import { change, deltaColor, eur, pct, signedEur } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useListings, useOffers, useVersionPrices } from "./use-item-detail";
+import { Supply, supplyTrend } from "@/lib/supply";
 import { SwipeHandlers, useSwipeToClose } from "@/lib/use-swipe-to-close";
 import { intlLocale, useT } from "@/lib/i18n";
 
@@ -95,17 +96,21 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
   const periods = PERIODS.map((p) => ({ value: p, label: t.detail.periods[p] }));
   const versions = useVersionPrices(user, kind, item, target.context === "database" ? target.prices : undefined);
 
-  // The database lets the user pick a version (starting from the first one with a price), binders and wishlists hold one
-  const [variantIndex, setVariantIndex] = useState(() =>
-    target.context === "database" ? Math.max(0, variants.findIndex((v) => target.prices.has(keyOf(v)))) : 0
-  );
+  // Binders and wishlists hold one version; any version can be looked at, and the price, chart and offers follow it.
+  // The database starts from the first version with a price.
+  const heldKey = target.context === "database" ? undefined : target.item.historicPrice && historicPriceKey(target.item.historicPrice);
+  const [browsedKey, setBrowsedKey] = useState<string | undefined>(() => {
+    if (target.context !== "database") return heldKey;
+    const first = variants.find((v) => target.prices.has(keyOf(v))) ?? variants[0];
+    return first && keyOf(first);
+  });
   const [period, setPeriod] = useState<PricePeriod>("1m");
   const [tab, setTab] = useState<Tab>("overview");
 
-  const historicPrice: HistoricPrice | undefined =
-    target.context === "database" ? (variants[variantIndex] ? versions.get(keyOf(variants[variantIndex])) : undefined) : target.item.historicPrice;
-  const currentKey = historicPrice ? historicPriceKey(historicPrice) : variants[variantIndex] && keyOf(variants[variantIndex]);
+  const historicPrice: HistoricPrice | undefined = target.context !== "database" && browsedKey === heldKey ? target.item.historicPrice : browsedKey ? versions.get(browsedKey) : undefined;
+  const currentKey = browsedKey;
   const currentVariant = variants.find((v) => keyOf(v) === currentKey);
+  const variantIndex = Math.max(0, variants.findIndex((v) => keyOf(v) === currentKey));
 
   const set = sets.find((s) => s._id === item.set);
   const isCard = kind === ItemType.CARD;
@@ -146,13 +151,32 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
     ...(target.context === "binder" ? [{ k: t.common.value, v: isOwned(target.item) ? `${eur(price * target.item.quantity)} · ×${target.item.quantity}` : t.common.missing }] : []),
   ];
 
-  // Current version first, then the others in the item's order
-  const versionRows = variants
-    .map((v) => ({ key: keyOf(v), label: versionLabel(v), historicPrice: versions.get(keyOf(v)) }))
-    .sort((a, b) => Number(b.key === currentKey) - Number(a.key === currentKey));
-
   const { binders } = useSelector((state) => state.binders);
   const { wishlists } = useSelector((state) => state.wishlists);
+
+  // Where the user keeps this item, any version: owned copies per binder and the wishlists that want it
+  const ownedHere = binders.flatMap((b) => b.items.filter((i) => i.item?._id === item._id && isOwned(i) && i.historicPrice).map((i) => ({ binder: b, item: i })));
+  const wantedHere = wishlists.filter((w) => (w.items ?? []).some((i) => i.item?._id === item._id));
+  const ownedByVersion = new Map<string, number>();
+  for (const o of ownedHere) {
+    const key = historicPriceKey(o.item.historicPrice);
+    ownedByVersion.set(key, (ownedByVersion.get(key) ?? 0) + o.item.quantity);
+  }
+  const versionOf = (hp: HistoricPrice) => {
+    const v = variants.find((v) => keyOf(v) === historicPriceKey(hp));
+    return v ? versionLabel(v) : hp.language.toUpperCase();
+  };
+
+  // Every version with its price, in the item's order
+  const versionRows = variants.map((v) => {
+    const key = keyOf(v);
+    const hp = key === heldKey && target.context !== "database" ? target.item.historicPrice : versions.get(key);
+    return { key, label: versionLabel(v), price: hp ? getPrice(hp) : undefined, owned: ownedByVersion.get(key) ?? 0 };
+  });
+  const held = variants.find((v) => keyOf(v) === heldKey);
+  const browsingNote =
+    held && browsedKey !== heldKey ? (target.context === "binder" ? t.detail.browsingBinder(versionLabel(held)) : t.detail.browsingWishlist(versionLabel(held))) : undefined;
+  const supply = supplyTrend(listings ?? []);
   const crumb =
     target.context === "binder"
       ? [t.nav.binders, binders.find((b) => b._id === target.item.binder)?.name, number !== undefined && cardNumberLabel(number)].filter(Boolean).join(" / ")
@@ -292,6 +316,7 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
                   {historicPrice && <div className="mt-1">{priceChange}</div>}
                 </div>
               </div>
+              <VersionPicker rows={versionRows} value={browsedKey} onChange={setBrowsedKey} note={browsingNote} className="mt-4 lg:hidden" />
 
               {/* Desktop summary */}
               <div className="hidden lg:block">
@@ -300,6 +325,7 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
                   {setLine}
                 </div>
                 <h3 className="mt-1.5 font-display font-semibold text-4xl leading-[1.05] tracking-[-0.03em]">{name}</h3>
+                <VersionPicker rows={versionRows} value={browsedKey} onChange={setBrowsedKey} note={browsingNote} className="mt-4" />
                 <div className="flex items-end justify-between gap-5 mt-[18px]">
                   <div>
                     <div className="text-xs font-medium text-ink-muted">{t.detail.currentPrice}</div>
@@ -316,21 +342,32 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
               <Segmented className="grid grid-cols-4 mt-2.5 lg:hidden" mono options={periods} value={period} onChange={setPeriod} />
 
               <div className="grid gap-4 lg:gap-7 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] mt-[18px] lg:mt-[22px] lg:pt-5 lg:border-t border-line">
-                <Listings prices={listings} />
-                <div>
-                  <span className="font-geist-mono font-medium text-[11px] lg:text-xs tracking-[.08em] uppercase text-ink-muted">{t.detail.otherVersions}</span>
-                  <div className="mt-2">
-                    {versionRows.map((v) => {
-                      const vp = v.historicPrice ? getPrice(v.historicPrice) : 0;
-                      const v1m = v.historicPrice ? change(vp, getPastPrice(v.historicPrice, "1m")) : 0;
-                      return (
-                        <div key={v.key} className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3.5 items-center py-[9px] border-t border-chip text-[13px]">
-                          <span className={cn("leading-[1.3]", v.key === currentKey && "font-semibold")}>{v.label}</span>
-                          <span className={cn("font-geist-mono text-xs", v.historicPrice ? deltaColor(v1m) : "text-ink-muted")}>{v.historicPrice ? t.detail.change30d(pct(v1m)) : ""}</span>
-                          <span className="font-geist-mono font-medium text-right whitespace-nowrap">{v.historicPrice ? eur(vp) : "—"}</span>
-                        </div>
-                      );
-                    })}
+                <Listings prices={listings} supply={supply} />
+                <div className="flex flex-col gap-4">
+                  {supply && <SupplySignal supply={supply} priceChange={historicPrice ? change(price, getPastPrice(historicPrice, "1m")) : 0} />}
+                  <div>
+                    <span className={sectionLabel}>{t.detail.inCollection}</span>
+                    <div className="mt-2 text-[13px]">
+                      {ownedHere.length === 0 ? (
+                        <div className="py-[9px] border-t border-chip text-ink-muted">{t.detail.notInBinders}</div>
+                      ) : (
+                        ownedHere.map((o) => (
+                          <div key={o.item._id} className="flex justify-between gap-3 py-[9px] border-t border-chip">
+                            <span className="flex items-center min-w-0 gap-2">
+                              <span className="flex-none w-[7px] h-[7px] rounded-full bg-gold" />
+                              <span className="truncate">{o.binder.name}</span>
+                            </span>
+                            <span className="font-geist-mono text-xs whitespace-nowrap">
+                              ×{o.item.quantity} · {versionOf(o.item.historicPrice)}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                      <div className="flex justify-between gap-3 py-[9px] border-t border-chip">
+                        <span className="text-ink-muted">{t.nav.wishlists}</span>
+                        <span className="text-right truncate">{wantedHere.length ? wantedHere.map((w) => w.name).join(", ") : <span className="text-ink-muted">{t.detail.notOnAny}</span>}</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -347,7 +384,11 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
         {target.context === "binder" && <BinderActions item={target.item} onClose={onClose} />}
         {target.context === "wishlist" && <WishlistActions item={target.item} price={price} onClose={onClose} />}
         {target.context === "database" && (
-          <DatabaseActions variants={variants} label={versionLabel} prices={versions} keyOf={keyOf} index={variantIndex} onIndex={setVariantIndex} onAdd={(d) => onAdd?.(d, variantIndex)} />
+          <DatabaseActions
+            label={currentVariant ? versionLabel(currentVariant) : undefined}
+            price={historicPrice ? getPrice(historicPrice) : undefined}
+            onAdd={(d) => onAdd?.(d, variantIndex)}
+          />
         )}
       </div>
     </>
@@ -383,66 +424,118 @@ const PriceChart = ({ points, gain }: { points: number[]; gain: boolean }) => {
   );
 };
 
-// Listings available on the last 7 days with a price record
-const Listings = ({ prices }: { prices: { items: number; timestamp: number }[] | null }) => {
+// The versions of the item, with their price and how many the user owns: picking one shows it
+const VersionPicker = ({
+  rows,
+  value,
+  onChange,
+  note,
+  className,
+}: {
+  rows: { key: string; label: string; price?: number; owned: number }[];
+  value?: string;
+  onChange: (key: string) => void;
+  note?: string;
+  className?: string;
+}) => {
   const t = useT();
-  const days = (prices ?? []).slice(-7);
-  const today = days[days.length - 1]?.items;
-  const yesterday = days[days.length - 2]?.items;
-  const diff = today !== undefined && yesterday !== undefined ? today - yesterday : undefined;
+  if (rows.length < 2 && !note) return null;
+  return (
+    <div className={className}>
+      <div id="detail-versions" className="text-xs font-medium text-ink-muted">
+        {t.detail.version}
+      </div>
+      <div role="radiogroup" aria-labelledby="detail-versions" className="flex flex-wrap gap-1.5 mt-2">
+        {rows.map((r) => {
+          const checked = r.key === value;
+          return (
+            <button
+              key={r.key}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              onClick={() => onChange(r.key)}
+              className={cn(
+                "flex flex-col items-start min-w-[112px] px-3 py-2 rounded-[9px] border text-left cursor-pointer",
+                checked ? "bg-fill text-on-fill border-fill" : "bg-paper text-ink border-line hover:bg-chip"
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap">
+                {r.label}
+                {r.owned > 0 && <span className={cn("font-geist-mono text-[11px] px-1 rounded-[3px]", checked ? "bg-on-fill/15" : "bg-chip")}>×{r.owned}</span>}
+              </span>
+              <span className={cn("font-geist-mono text-xs mt-0.5", checked ? "text-on-fill/80" : "text-ink-muted")}>{r.price !== undefined ? eur(r.price) : t.detail.noPrice}</span>
+            </button>
+          );
+        })}
+      </div>
+      {note && <p className="mt-2 text-[13px] text-ink-muted">{note}</p>}
+    </div>
+  );
+};
+
+// Listings available each day of the last 30 with a price record
+const Listings = ({ prices, supply }: { prices: { items: number; timestamp: number }[] | null; supply: Supply | null }) => {
+  const t = useT();
+  const days = supply?.days ?? [];
   const max = Math.max(1, ...days.map((d) => d.items));
+  const labels = days.length > 1 ? [0, 0.25, 0.5, 0.75].map((f) => day(days[Math.round(f * (days.length - 1))].timestamp)).concat(t.common.today) : [];
+  const lastColor = supply?.state === "thinning" ? "bg-loss" : supply?.state === "growing" ? "bg-gain" : "bg-chart";
 
   return (
     <div className="p-3.5 border lg:p-0 border-line rounded-xl lg:border-0 lg:rounded-none">
       <div className="flex items-baseline justify-between">
-        <span className="font-geist-mono font-medium text-[11px] lg:text-xs tracking-[.08em] uppercase text-ink-muted">{t.detail.listings}</span>
-        <span className="text-xs text-ink-muted">{t.detail.last7Days}</span>
+        <span className={sectionLabel}>{t.detail.listings}</span>
+        <span className="font-geist-mono text-xs text-ink-muted">{supply && days.length > 1 ? `${supply.from} → ${supply.to}` : t.detail.last30Days}</span>
       </div>
       {prices === null ? (
         <div className="py-6 text-sm text-ink-muted">{t.common.loading}</div>
       ) : days.length === 0 ? (
         <div className="py-6 text-sm text-ink-muted">{t.detail.noListings}</div>
       ) : (
-        <div className="flex items-end gap-5 lg:block">
-          <div className="flex gap-5 lg:gap-7 mt-2.5 lg:mt-3">
-            <div>
-              <div className="text-[11px] lg:text-xs text-ink-muted">{t.common.today}</div>
-              <div className="font-display font-medium text-[26px] lg:text-[30px] leading-[1.1] tracking-[-0.02em]">{today}</div>
-            </div>
-            {yesterday !== undefined && (
-              <div>
-                <div className="text-[11px] lg:text-xs text-ink-muted">{t.detail.yesterday}</div>
-                <div className="font-display font-medium text-[26px] lg:text-[30px] leading-[1.1] tracking-[-0.02em] text-ink-muted">{yesterday}</div>
-              </div>
-            )}
-            {diff !== undefined && (
-              <div className="self-end hidden lg:block pb-1 font-geist-mono font-medium text-[13px] text-ink-muted">
-                {diff >= 0 ? "+" : "−"}
-                {Math.abs(diff)} {t.detail.vsYesterday}
-              </div>
-            )}
+        <>
+          <div className="flex items-end gap-[2px] h-14 lg:h-[72px] mt-3">
+            {days.map((d, i) => (
+              <div
+                key={d.timestamp}
+                title={t.detail.listedOn(d.items, day(d.timestamp))}
+                className={cn("flex-1 rounded-t-[2px]", i === days.length - 1 ? lastColor : "bg-ink-muted/35")}
+                style={{ height: `${Math.max(4, Math.round((d.items / max) * 100))}%` }}
+              />
+            ))}
           </div>
-          <div className="flex-1 lg:mt-3.5">
-            <div className="grid grid-cols-7 gap-[3px] lg:gap-1.5 items-end h-10 lg:h-[72px]">
-              {days.map((d, i) => (
-                <div
-                  key={d.timestamp}
-                  title={t.detail.listedCount(d.items)}
-                  className={cn("rounded-t-[2px] lg:rounded-t-[3px]", i === days.length - 1 ? "bg-chart" : "bg-line")}
-                  style={{ height: `${Math.max(4, Math.round((d.items / max) * 100))}%` }}
-                />
-              ))}
-            </div>
-            <div className="hidden lg:grid grid-cols-7 gap-1.5 mt-1.5">
-              {days.map((d) => (
-                <span key={d.timestamp} className="font-geist-mono text-[10px] text-ink-muted text-center">
-                  {new Date(d.timestamp).toLocaleDateString(intlLocale(), { weekday: "short" })}
-                </span>
-              ))}
-            </div>
+          <div className="flex justify-between mt-1.5 font-geist-mono text-[10px] lg:text-[11px] text-ink-muted">
+            {labels.map((label, i) => (
+              <span key={i}>{label}</span>
+            ))}
           </div>
-        </div>
+        </>
       )}
+    </div>
+  );
+};
+
+// What the listings' move means: fewer copies for sale, more choice, or nothing to note
+const SupplySignal = ({ supply, priceChange }: { supply: Supply; priceChange: number }) => {
+  const t = useT();
+  if (supply.days.length < 2) return null;
+  const counts = t.detail.supplyCounts(supply.to, supply.from, pct(supply.change * 100));
+  if (supply.state === "steady")
+    return (
+      <p className="text-[13px] leading-[1.45] text-ink-muted">
+        <span className="font-medium text-ink">{t.detail.supplySteady}</span> {counts}
+      </p>
+    );
+  const thinning = supply.state === "thinning";
+  return (
+    <div className={cn("flex gap-3 p-3 rounded-[10px]", thinning ? "bg-[color-mix(in_oklch,var(--cm-loss)_10%,transparent)]" : "bg-[color-mix(in_oklch,var(--cm-gain)_10%,transparent)]")}>
+      <span className={cn("flex-none w-2 h-2 mt-1.5 rotate-45", thinning ? "bg-loss" : "bg-gain")} />
+      <div>
+        <div className="text-sm font-semibold">{thinning ? t.detail.supplyThinning : t.detail.supplyGrowing}</div>
+        <p className="mt-0.5 text-[13px] leading-[1.45] text-ink-muted">
+          {counts} {thinning ? t.detail.thinningText(pct(priceChange)) : t.detail.growingText}
+        </p>
+      </div>
     </div>
   );
 };
@@ -736,32 +829,23 @@ const WishlistActions = ({ item, price, onClose }: { item: WishlistItem; price: 
 };
 
 interface DatabaseActionsProps {
-  variants: Variant[];
-  label: (v: Variant) => string;
-  prices: Map<string, HistoricPrice>;
-  keyOf: (v: Variant) => string;
-  index: number;
-  onIndex: (i: number) => void;
+  // The version picked above, and its price: none means it can't be added
+  label?: string;
+  price?: number;
   onAdd: (destination: Destination) => void;
 }
 
-// Pick a version, then continue in the add dialog (binder or wishlist, quantity, target)
-const DatabaseActions = ({ variants, label, prices, keyOf, index, onIndex, onAdd }: DatabaseActionsProps) => {
+// Add the version picked above: continue in the add dialog (binder or wishlist, quantity, target)
+const DatabaseActions = ({ label, price, onAdd }: DatabaseActionsProps) => {
   const t = useT();
-  const priced = !!variants[index] && prices.has(keyOf(variants[index]));
+  const priced = !!label && price !== undefined && price > 0;
   return (
     <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-3.5">
-      <Select
-        label={t.common.version}
-        value={String(index)}
-        onChange={(v) => onIndex(Number(v))}
-        options={variants.map((v, i) => {
-          const hp = prices.get(keyOf(v));
-          return { value: String(i), label: label(v), hint: hp ? eur(getPrice(hp)) : t.detail.noPrice };
-        })}
-        className="lg:w-[360px]"
-      />
-      {!priced && <span className="text-xs text-loss">{t.detail.noPriceVersion}</span>}
+      {priced ? (
+        <span className="text-[13px] text-ink-muted">{t.detail.adds(label!, eur(price!))}</span>
+      ) : (
+        <span className="text-xs text-loss">{t.detail.noPriceVersion}</span>
+      )}
       <div className="grid grid-cols-[1fr_2fr] gap-2 lg:flex lg:ml-auto">
         <EditButton type="button" className={buttonClass("secondary", "lg")} disabled={!priced} onClick={() => onAdd("wishlist")}>
           {t.database.plusWishlist}
