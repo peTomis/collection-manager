@@ -6,11 +6,13 @@ interface SegmentedProps<T extends string> {
   onChange: (value: T) => void;
   mono?: boolean;
   className?: string;
+  // Names the group for screen readers
+  label?: string;
 }
 
 // Pill switch from the design: the selected option is inverted (ink on paper).
-const Segmented = <T extends string>({ options, value, onChange, mono, className }: SegmentedProps<T>) => (
-  <div className={cn("flex gap-0.5 p-[3px] border border-line rounded-[10px] bg-canvas", className)}>
+const Segmented = <T extends string>({ options, value, onChange, mono, className, label }: SegmentedProps<T>) => (
+  <div role="group" aria-label={label} className={cn("flex gap-0.5 p-[3px] border border-line rounded-[10px] bg-canvas", className)}>
     {options.map((o) => (
       <button
         key={o.value}
