@@ -315,6 +315,13 @@ const it: Messages = {
     select: (name) => `Seleziona ${name}`,
     columns: { card: "Carta", variant: "Variante", lang: "Lingua", qty: "Qtà", total: "Totale", change: "30g" },
     markOwned: "+ Ce l'ho",
+    missingCard: (number, name) => `${number} ${name}, mancante`,
+    collected: "Raccolte",
+    complete: "Completo",
+    setBinder: "Set binder",
+    completeLabel: (percent, set) => `${percent}% di ${set} raccolto`,
+    collectedCount: (n) => plural(n, "1 raccolta", `${n} raccolte`),
+    missingCount: (n, wishlist) => `${plural(n, "1 mancante", `${n} mancanti`)}${wishlist ? `, anche in ${wishlist}` : ""}`,
   },
 
   wishlists: {

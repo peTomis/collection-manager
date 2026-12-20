@@ -10,11 +10,14 @@ import CardArt from "@/components/atoms/card-art";
 import SealedArt from "@/components/atoms/sealed-art";
 import Stepper from "@/components/atoms/stepper";
 import ItemDetail from "@/components/organisms/item-detail";
+import AddItemModal, { Destination } from "@/containers/database/components/add-item-modal";
 
 // State
 import { useDispatch, useSelector } from "@/redux/store";
 import { changeBinderItemQuantity, deleteBinderItems } from "@/redux/slices/binders";
-import { BinderItem, BinderWithItems } from "@/types/mongodb";
+import { BinderItem, BinderWithItems, Card, ItemType } from "@/types/mongodb";
+import { Product, displayName, useSetCatalog } from "@/containers/database/use-set-catalog";
+import { cheapestPrice } from "@/lib/set-stats";
 import { getPastPrice } from "@/lib/prices";
 import { binderSetId, cardNumber, cardNumberLabel, formatCardNumber, isOwned, isSealed, itemPrice, languageLabel, sealedPath, variantLabel } from "@/lib/items";
 import { useSetsImages } from "@/lib/tcgdex";
@@ -42,6 +45,18 @@ export interface Row {
   image?: string;
 }
 
+// A pocket of a set binder for a card of the set it has no item of: its number, name and cheapest price
+interface EmptySlot {
+  empty: true;
+  card: Card;
+  price?: number;
+}
+
+// What a binder page shows in a pocket
+type Slot = Row | EmptySlot;
+
+const isEmptySlot = (slot: Slot): slot is EmptySlot => "empty" in slot;
+
 // Missing slots show a faded image, their badges and labels stay readable
 const artClass = (item: BinderItem) => (isOwned(item) ? undefined : "opacity-25 grayscale");
 
@@ -56,6 +71,9 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
   const [selected, setSelected] = useState<globalThis.Set<string>>(new globalThis.Set());
   const [removing, setRemoving] = useState(false);
   const [viewing, setViewing] = useState<BinderItem | null>(null);
+  // A card of the set the binder has no item of, opened from its empty pocket, and where it is being added
+  const [viewingCard, setViewingCard] = useState<Card | null>(null);
+  const [adding, setAdding] = useState<{ product: Product; destination: Destination; variant?: number } | null>(null);
 
   const { sets } = useSelector((state) => state.sets);
   const user = useSelector((state) => state.user.user) ?? "";
@@ -65,7 +83,11 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
   const tcgdexIds = new Map(sets.map((s) => [s._id, s.tcgdex]));
   const images = useSetsImages(binder.items.filter((i) => !isSealed(i)).map((i) => tcgdexIds.get(i.item?.set) ?? ""));
 
-  const numbered = !!binderSetId(binder);
+  const setId = binderSetId(binder);
+  const numbered = !!setId;
+  const set = sets.find((s) => s._id === setId);
+  // A set binder lays out the whole set: every card of it gets a pocket, in set order
+  const catalog = useSetCatalog(numbered ? user || null : null, setId);
 
   const rows = useMemo(() => {
     // Sets come sorted by release date, so their index orders items chronologically
@@ -101,6 +123,23 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
 
     return all.filter((r) => !query || `${r.item.item?.name} ${r.set}`.toLowerCase().includes(query)).sort(compare[sort]);
   }, [binder, sets, filter, sort, images]);
+
+  // In set order, the cards of the set without an item take an empty pocket of their own, filtered like the items
+  const slots = useMemo((): Slot[] => {
+    if (!catalog || sort !== "number") return rows;
+    const query = filter.trim().toLowerCase();
+    const byCard = new Map<string, Row[]>();
+    for (const r of rows) byCard.set(r.item.item?._id, [...(byCard.get(r.item.item?._id) ?? []), r]);
+    const inSet = catalog.cards.flatMap((card): Slot[] => {
+      const items = byCard.get(card._id);
+      if (items) return items;
+      const name = displayName({ kind: ItemType.CARD, item: card });
+      return !query || name.toLowerCase().includes(query) ? [{ empty: true, card, price: cheapestPrice(catalog, card) }] : [];
+    });
+    // Anything not in the set's catalog keeps its place after it
+    const others = rows.filter((r) => !catalog.cards.some((c) => c._id === r.item.item?._id));
+    return [...inSet, ...others];
+  }, [rows, catalog, sort, filter]);
 
   useEffect(() => setPage(0), [binder._id, filter, sort]);
   useEffect(() => setSelected(new globalThis.Set()), [binder._id]);
@@ -179,17 +218,17 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
         </Link>
       </div>
 
-      {binder.items.length === 0 ? (
+      {binder.items.length === 0 && !(numbered && catalog) ? (
         <div className="py-16 text-sm text-center border border-dashed rounded-xl border-line text-ink-muted">
           {t.binders.empty}{" "}
           <Link href="/database" className="font-medium underline text-ink">
             {t.binders.addFromDatabase}
           </Link>
         </div>
-      ) : rows.length === 0 ? (
+      ) : (view === "grid" ? slots : rows).length === 0 ? (
         <div className="py-16 text-sm text-center text-ink-muted">{t.common.noMatch(filter)}</div>
       ) : view === "grid" ? (
-        <BinderGrid rows={rows} page={page} setPage={setPage} onView={setViewing} />
+        <BinderGrid slots={slots} page={page} setPage={setPage} onView={setViewing} onViewCard={setViewingCard} />
       ) : (
         <>
           {selectedIds.length > 0 && (
@@ -220,6 +259,25 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
       )}
 
       <ItemDetail target={viewing ? { context: "binder", item: viewing } : null} onClose={() => setViewing(null)} />
+      {/* An empty pocket opens its card as the database does, to add it here or want it */}
+      <ItemDetail
+        target={viewingCard && catalog ? { context: "database", product: { kind: ItemType.CARD, item: viewingCard }, prices: catalog.prices } : null}
+        onClose={() => setViewingCard(null)}
+        onAdd={(destination, variant) => {
+          if (viewingCard) setAdding({ product: { kind: ItemType.CARD, item: viewingCard }, destination, variant });
+          setViewingCard(null);
+        }}
+      />
+      {set && (
+        <AddItemModal
+          set={set}
+          catalog={catalog}
+          product={adding?.product ?? null}
+          destination={adding?.destination ?? "binder"}
+          initialVariant={adding?.variant}
+          onClose={() => setAdding(null)}
+        />
+      )}
       <ConfirmModal
         open={removing}
         onClose={() => setRemoving(false)}
@@ -241,10 +299,18 @@ const BinderItems = ({ binder }: { binder: BinderWithItems }) => {
 
 // Binder pages of 9 pockets: a two-page spread on desktop, one page on mobile.
 // The pockets are sized to fit the available space (see .binder-fit in styles/tailwind.css).
-const BinderGrid = ({ rows, page, setPage, onView }: { rows: Row[]; page: number; setPage: (p: number) => void; onView: (item: BinderItem) => void }) => {
+interface BinderGridProps {
+  slots: Slot[];
+  page: number;
+  setPage: (p: number) => void;
+  onView: (item: BinderItem) => void;
+  onViewCard: (card: Card) => void;
+}
+
+const BinderGrid = ({ slots, page, setPage, onView, onViewCard }: BinderGridProps) => {
   const t = useT();
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const pageRows = (p: number) => rows.slice(p * PAGE_SIZE, (p + 1) * PAGE_SIZE);
+  const pages = Math.max(1, Math.ceil(slots.length / PAGE_SIZE));
+  const pageRows = (p: number) => slots.slice(p * PAGE_SIZE, (p + 1) * PAGE_SIZE);
   const spread = page - (page % 2);
 
   // Keep the pager where it was on screen when the page changes: iOS Safari doesn't anchor the scroll while the pockets are swapped
@@ -265,9 +331,9 @@ const BinderGrid = ({ rows, page, setPage, onView }: { rows: Row[]; page: number
     <>
       <div className="lg:flex-1 lg:min-h-0 binder-fit">
         <div className="w-fit mx-auto p-2.5 lg:p-[16px] rounded-[14px] lg:rounded-2xl bg-binder shadow-[inset_0_0_0_1px_rgba(255,255,255,.04)] lg:grid lg:grid-cols-[auto_auto] lg:gap-[16px]">
-          <Page rows={pageRows(page)} onView={onView} className="lg:hidden" />
-          <Page rows={pageRows(spread)} onView={onView} className="hidden lg:grid" />
-          <Page rows={pageRows(spread + 1)} onView={onView} className="hidden lg:grid" />
+          <Page slots={pageRows(page)} onView={onView} onViewCard={onViewCard} className="lg:hidden" />
+          <Page slots={pageRows(spread)} onView={onView} onViewCard={onViewCard} className="hidden lg:grid" />
+          <Page slots={pageRows(spread + 1)} onView={onView} onViewCard={onViewCard} className="hidden lg:grid" />
         </div>
       </div>
 
@@ -292,12 +358,28 @@ const BinderGrid = ({ rows, page, setPage, onView }: { rows: Row[]; page: number
 // Label under each pocket: two 14px lines on mobile, one 16px line on desktop (keep in sync with .binder-fit)
 const LABEL_HEIGHT = "h-7 lg:h-4";
 
-const Page = ({ rows, onView, className }: { rows: Row[]; onView: (item: BinderItem) => void; className?: string }) => {
+const Page = ({ slots, onView, onViewCard, className }: { slots: Slot[]; onView: (item: BinderItem) => void; onViewCard: (card: Card) => void; className?: string }) => {
   const t = useT();
   return (
     <div className={cn("grid grid-cols-[repeat(3,var(--pocket))] gap-2 lg:gap-3 p-2.5 lg:p-3.5 rounded-[7px] lg:rounded-lg bg-binder-page content-start", className)}>
-      {Array.from({ length: PAGE_SIZE }, (_, i) => rows[i]).map((r, i) =>
-        r ? (
+      {Array.from({ length: PAGE_SIZE }, (_, i) => slots[i]).map((r, i) =>
+        r && isEmptySlot(r) ? (
+          <div key={`card-${r.card._id}`} className="flex flex-col gap-[5px] lg:gap-[7px] min-w-0">
+            <button
+              type="button"
+              aria-label={t.binders.missingCard(cardNumberLabel(r.card.number), displayName({ kind: ItemType.CARD, item: r.card }))}
+              onClick={() => onViewCard(r.card)}
+              className="flex flex-col items-center justify-center gap-1 p-1.5 aspect-[63/88] rounded-[5px] lg:rounded-md border-[1.5px] border-dashed border-ink-muted/40 text-center cursor-pointer hover:border-ink-muted"
+            >
+              <span className="font-geist-mono font-semibold text-xs lg:text-sm text-ink-muted">{cardNumberLabel(r.card.number)}</span>
+              <span className="text-[10px] lg:text-[11px] leading-[1.2] text-ink-muted line-clamp-3">{displayName({ kind: ItemType.CARD, item: r.card })}</span>
+            </button>
+            <div className={cn("lg:flex lg:justify-between lg:gap-1.5 text-[11px] lg:text-xs leading-[14px] lg:leading-4 overflow-hidden text-ink-muted", LABEL_HEIGHT)}>
+              <span className="block truncate">{t.common.missing}</span>
+              <span className="block font-geist-mono">{r.price !== undefined ? eur(r.price) : "—"}</span>
+            </div>
+          </div>
+        ) : r ? (
           <div key={r.item._id} className="flex flex-col gap-[5px] lg:gap-[7px] min-w-0">
             <button
               type="button"

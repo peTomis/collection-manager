@@ -6,7 +6,7 @@ import ListName from "@/components/organisms/list-name";
 // State
 import { useSelector } from "@/redux/store";
 import { BinderWithItems } from "@/types/mongodb";
-import { setCompletion, summarizeBinder } from "@/lib/items";
+import { binderSetId, setCompletion, summarizeBinder } from "@/lib/items";
 import { deltaColor, eur, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
@@ -18,16 +18,27 @@ interface BinderHeaderProps {
 
 const BinderHeader = ({ binder, onDelete }: BinderHeaderProps) => {
   const { sets } = useSelector((state) => state.sets);
+  const linkedWishlist = useSelector((state) => state.wishlists.wishlists.find((w) => !!binder.wishlist && w._id === binder.wishlist));
   const t = useT();
   const summary = summarizeBinder(binder);
   const completion = setCompletion(binder, sets);
+  // A set binder is about completing its set: how much of it is here leads
+  const setBinder = binderSetId(binder) ? completion : null;
+  const set = setBinder && sets.find((s) => s._id === binderSetId(binder));
 
-  const stats = [
-    { label: t.common.value, value: eur(summary.value) },
-    { label: t.common.items, value: String(summary.cards + summary.sealed) },
-    { label: t.binders.days7, value: pct(summary.change1w), color: deltaColor(summary.change1w) },
-    { label: t.binders.days30, value: pct(summary.change1m), color: deltaColor(summary.change1m) },
-  ];
+  const stats = setBinder
+    ? [
+        { label: t.binders.collected, value: String(setBinder.owned), of: ` / ${setBinder.total}` },
+        { label: t.binders.complete, value: `${setBinder.percent}%` },
+        { label: t.common.value, value: eur(summary.value) },
+        { label: t.binders.days30, value: pct(summary.change1m), color: deltaColor(summary.change1m) },
+      ]
+    : [
+        { label: t.common.value, value: eur(summary.value) },
+        { label: t.common.items, value: String(summary.cards + summary.sealed) },
+        { label: t.binders.days7, value: pct(summary.change1w), color: deltaColor(summary.change1w) },
+        { label: t.binders.days30, value: pct(summary.change1m), color: deltaColor(summary.change1m) },
+      ];
 
   return (
     <div className="flex-none">
@@ -49,7 +60,13 @@ const BinderHeader = ({ binder, onDelete }: BinderHeaderProps) => {
             </EditButton>
           </div>
           <div className="flex items-center gap-2.5 lg:gap-3 mt-2 lg:mt-2.5 text-[13px] lg:text-sm text-ink-muted">
-            {completion ? (
+            {setBinder ? (
+              <span>
+                {[t.binders.setBinder, set && [set.name, set.releasedAt && new Date(set.releasedAt).getFullYear()].filter(Boolean).join(", "), t.common.cardsCount(setBinder.total)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            ) : completion ? (
               <>
                 <span>
                   {t.binders.completion(completion.owned, completion.total)} <span className="hidden lg:inline">{t.binders.setCards(completion.set)}</span>
@@ -71,11 +88,26 @@ const BinderHeader = ({ binder, onDelete }: BinderHeaderProps) => {
           {stats.map((s) => (
             <div key={s.label} className="px-3.5 py-3 bg-paper lg:bg-transparent lg:p-0 lg:text-right">
               <div className="text-xs font-medium text-ink-muted">{s.label}</div>
-              <div className={cn("font-display font-medium text-lg lg:text-[22px] tracking-[-0.02em] mt-[3px] lg:mt-1 whitespace-nowrap", s.color)}>{s.value}</div>
+              <div className={cn("font-display font-medium text-lg lg:text-[22px] tracking-[-0.02em] mt-[3px] lg:mt-1 whitespace-nowrap", s.color)}>
+                {s.value}
+                {"of" in s && <span className="text-ink-muted">{s.of}</span>}
+              </div>
             </div>
           ))}
         </div>
       </div>
+
+      {setBinder && (
+        <div className="mt-4 lg:mt-[18px]">
+          <div role="img" aria-label={t.binders.completeLabel(setBinder.percent, setBinder.set)} className="h-1.5 overflow-hidden rounded-[3px] bg-chip">
+            <div className="h-full bg-gold" style={{ width: `${setBinder.percent}%` }} />
+          </div>
+          <div className="flex justify-between gap-3 mt-1.5 text-xs text-ink-muted">
+            <span>{t.binders.collectedCount(setBinder.owned)}</span>
+            <span className="text-right">{t.binders.missingCount(setBinder.total - setBinder.owned, linkedWishlist?.name)}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

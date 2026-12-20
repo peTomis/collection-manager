@@ -259,6 +259,13 @@ const en = {
     select: (name: string) => `Select ${name}`,
     columns: { card: "Card", variant: "Variant", lang: "Lang", qty: "Qty", total: "Total", change: "30d" },
     markOwned: "+ Got it",
+    missingCard: (number: string, name: string) => `${number} ${name}, missing`,
+    collected: "Collected",
+    complete: "Complete",
+    setBinder: "Set binder",
+    completeLabel: (percent: number, set: string) => `${percent}% of ${set} collected`,
+    collectedCount: (n: number) => `${n} collected`,
+    missingCount: (n: number, wishlist: string | undefined) => `${n} missing${wishlist ? `, also in ${wishlist}` : ""}`,
   },
 
   wishlists: {
