@@ -107,6 +107,7 @@ const it: Messages = {
     sealedCount: (n) => plural(n, "1 sealed", `${n} sealed`),
     itemsCount: (n) => plural(n, "1 elemento", `${n} elementi`),
     notEnoughHistory: "Storico non ancora sufficiente",
+    chartHint: "Grafico: puntalo, o usa le frecce, per leggere il valore di ogni giorno",
     high: (value) => `Max ${value}`,
     low: (value) => `Min ${value}`,
     readOnly: "La collezione è in sola lettura in modalità offline",

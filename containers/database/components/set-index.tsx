@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { intlLocale, useT } from "@/lib/i18n";
 
 const DAYS = 365;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface SetVersion {
   type: CardVariantType;
@@ -55,6 +56,12 @@ const SetIndex = ({ set, catalog }: { set: Set; catalog: Catalog | null }) => {
   const versions = useMemo(() => (catalog ? setVersions(catalog) : []), [catalog]);
   const now = index[index.length - 1] ?? 0;
   const yearChange = change(now, index[0] ?? 0);
+  // The index has one price a day, ending today: the chart shows one a week, each with its day
+  const weekly = useMemo(() => {
+    const today = Date.now();
+    const dates = index.map((_, i) => today - (index.length - 1 - i) * DAY_MS);
+    return { points: sample(index, 7), dates: sample(dates, 7) };
+  }, [index]);
   const cards = catalog?.cards.length ?? set.cards;
 
   return (
@@ -73,7 +80,7 @@ const SetIndex = ({ set, catalog }: { set: Set; catalog: Catalog | null }) => {
         <div className="flex flex-col min-w-0">
           {index.length > 1 ? (
             <>
-              <AreaChart points={sample(index, 7)} tone={yearChange >= 0 ? "gain" : "loss"} guides={[1 / 3, 2 / 3]} endDot className="flex-1 min-h-[120px] lg:min-h-[150px]" />
+              <AreaChart points={weekly.points} dates={weekly.dates} tone={yearChange >= 0 ? "gain" : "loss"} guides={[1 / 3, 2 / 3]} endDot className="flex-1 min-h-[120px] lg:min-h-[150px]" />
               <div className="flex justify-between mt-2 font-geist-mono text-[11px] lg:text-xs text-ink-muted">
                 {axisLabels(t.common.today).map((label, i) => (
                   <span key={i}>{label}</span>

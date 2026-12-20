@@ -47,6 +47,7 @@ const en = {
     sealedCount: (n: number) => `${n} sealed`,
     itemsCount: (n: number) => plural(n, "1 item", `${n} items`),
     notEnoughHistory: "Not enough history yet",
+    chartHint: "Chart: point at it, or use the arrow keys, to read the value of each day",
     high: (value: string) => `High ${value}`,
     low: (value: string) => `Low ${value}`,
     readOnly: "Collection is read-only in offline mode",

@@ -13,6 +13,7 @@ import SealedArt from "@/components/atoms/sealed-art";
 import { ConfirmModal } from "@/components/atoms/modal";
 import { buttonClass } from "@/components/atoms/button";
 import Stepper from "@/components/atoms/stepper";
+import AreaChart from "@/components/atoms/area-chart";
 import TargetSuggestions from "@/components/atoms/target-suggestions";
 import { useSetUnlink } from "@/components/organisms/set-unlink";
 import { useAcquire } from "@/components/organisms/use-acquire";
@@ -24,7 +25,7 @@ import { deleteWishlistItem, setWishlistItemTarget } from "@/redux/slices/wishli
 import { BinderItem, Card, CardVariant, HistoricPrice, ItemType, ListedOffer, Sealed, SealedVariant, VersionOffers, WishlistItem } from "@/types/mongodb";
 import { Product, displayName, historicPriceKey, priceKey } from "@/containers/database/use-set-catalog";
 import type { Destination } from "@/containers/database/components/add-item-modal";
-import { getPastPrice, getPrice, PricePeriod } from "@/lib/prices";
+import { dailyPrices, getPastPrice, getPrice, PricePeriod } from "@/lib/prices";
 import { cardNumberLabel, intoBinderError, isOwned, languageName, parseTarget, sealedTypeName, variantName as versionName } from "@/lib/items";
 import { useCardInfo, useSetImages } from "@/lib/tcgdex";
 import { fontVariables } from "@/lib/fonts";
@@ -135,8 +136,8 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
   const price = historicPrice ? getPrice(historicPrice) : 0;
   const past = historicPrice ? getPastPrice(historicPrice, period) : 0;
   const delta = price - past;
-  const history = ((historicPrice?.[`prices${period}`] ?? []) as number[]).filter((p) => p > 0);
-  const points = history.length ? [...history.slice(0, -1), price] : [];
+  // One price a day over the period, ending today, so each point has its day
+  const points = historicPrice ? dailyPrices(historicPrice, PERIOD_DAYS[period]) : [];
 
   const facts: { k: string; v: string }[] = [
     { k: t.detail.facts.set, v: set?.name ?? "—" },
@@ -395,32 +396,21 @@ const Detail = ({ target, onClose, onAdd, swipe }: { target: ItemDetailTarget; o
   );
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Days each period of the price chart covers, today included
+const PERIOD_DAYS: Record<PricePeriod, number> = { "1d": 2, "1w": 7, "1m": 30, "1y": 365 };
+
 const PriceChart = ({ points, gain }: { points: number[]; gain: boolean }) => {
   const t = useT();
   if (points.length < 2) {
     return <div className="grid h-[130px] lg:h-[190px] mt-4 lg:mt-[18px] place-items-center text-sm text-ink-muted">{t.common.notEnoughHistory}</div>;
   }
-
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const y = (v: number) => 250 - ((v - min) / (max - min || 1)) * 215;
-  const line = points.map((v, i) => (i ? "L" : "M") + ((i / (points.length - 1)) * 1000).toFixed(1) + "," + y(v).toFixed(1)).join(" ");
-  const endTop = (y(points[points.length - 1]) / 280) * 100;
-
+  const today = Date.now();
+  const dates = points.map((_, i) => today - (points.length - 1 - i) * DAY_MS);
   return (
-    <div className="relative h-[130px] lg:h-[190px] mt-4 lg:mt-[18px]">
-      <svg width="100%" height="100%" viewBox="0 0 1000 280" preserveAspectRatio="none" className="block overflow-visible">
-        {[93, 186].map((gy) => (
-          <line key={gy} x1="0" y1={gy} x2="1000" y2={gy} className="hidden lg:block" style={{ stroke: "rgb(var(--cm-line))" }} strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
-        ))}
-        <path d={line + " L1000,280 L0,280 Z"} fill={gain ? "oklch(0.52 0.13 155 / 0.10)" : "oklch(0.55 0.16 27 / 0.10)"} />
-        <path d={line} fill="none" style={{ stroke: "rgb(var(--cm-chart))" }} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div className="absolute right-[-5px] w-2.5 h-2.5 -mt-[5px] rounded-full bg-chart hidden lg:block" style={{ top: `${endTop}%` }} />
-      <div className="absolute top-0 left-0 hidden lg:block font-geist-mono text-[11px] text-ink-muted">
-        {t.detail.highLow(eur(max), eur(min))}
-      </div>
-    </div>
+    <AreaChart points={points} dates={dates} tone={gain ? "gain" : "loss"} guides={[1 / 3, 2 / 3]} endDot className="h-[130px] lg:h-[190px] mt-4 lg:mt-[18px]">
+      <div className="absolute top-0 left-0 hidden lg:block font-geist-mono text-[11px] text-ink-muted">{t.detail.highLow(eur(Math.max(...points)), eur(Math.min(...points)))}</div>
+    </AreaChart>
   );
 };
 
