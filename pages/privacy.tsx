@@ -9,7 +9,7 @@ import Footer from "@/components/organisms/footer";
 import { intlLocale, Locale, useI18n } from "@/lib/i18n";
 
 // Where privacy requests go, and when this policy last changed: update both with the text, in every language
-const CONTACT_EMAIL = "me@petomis.com";
+const CONTACT_EMAIL = "giuseppe@petomis.com";
 const UPDATED = Date.UTC(2026, 10, 3);
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -60,8 +60,8 @@ const POLICY: Record<Locale, { updated: string; body: ReactNode }> = {
         <Section title="Cookies and browser storage">
           <p>
             Signing in sets the cookies the sign-in needs (a session cookie, valid for 7 days, and short-lived security cookies against forged requests). They are strictly
-            necessary, which is why there is no cookie banner. The browser&apos;s local storage keeps your theme, your language, the demo collection and the offline mode settings, and offline
-            mode saves its download in the browser&apos;s database. All of it stays on your device; signing out removes the offline download.
+            necessary, which is why there is no cookie banner. The browser&apos;s local storage keeps your theme, your language, the demo collection and the offline mode settings,
+            and offline mode saves its download in the browser&apos;s database. All of it stays on your device; signing out removes the offline download.
           </p>
         </Section>
 
@@ -149,8 +149,8 @@ const POLICY: Record<Locale, { updated: string; body: ReactNode }> = {
               primo e dell&apos;ultimo accesso. Non vediamo mai la tua password di Google.
             </li>
             <li>
-              <strong className="text-ink">La tua collezione</strong>: i binder e le wishlist che crei, i loro elementi, quantità e prezzi obiettivo, e lo storico del
-              valore del tuo portafoglio.
+              <strong className="text-ink">La tua collezione</strong>: i binder e le wishlist che crei, i loro elementi, quantità e prezzi obiettivo, e lo storico del valore del
+              tuo portafoglio.
             </li>
           </ul>
           <p>Li usiamo solo per far funzionare l&apos;app per te: per farti accedere, mostrarti la collezione e calcolare quanto vale.</p>
@@ -189,15 +189,13 @@ const POLICY: Record<Locale, { updated: string; body: ReactNode }> = {
               browser, quindi vedono il tuo indirizzo IP quando le carica.
             </li>
           </ul>
-          <p>
-            Alcuni di loro possono trattare dati fuori dall&apos;Unione europea, con le garanzie che offrono, come le clausole contrattuali tipo della Commissione europea.
-          </p>
+          <p>Alcuni di loro possono trattare dati fuori dall&apos;Unione europea, con le garanzie che offrono, come le clausole contrattuali tipo della Commissione europea.</p>
         </Section>
 
         <Section title="Per quanto tempo li conserviamo">
           <p>
-            Il profilo e la collezione restano finché hai un account. Quando lo elimini vengono eliminati subito, tutto in una volta. Le copie nei backup del fornitore del
-            database scadono secondo i suoi tempi.
+            Il profilo e la collezione restano finché hai un account. Quando lo elimini vengono eliminati subito, tutto in una volta. Le copie nei backup del fornitore del database
+            scadono secondo i suoi tempi.
           </p>
         </Section>
 
@@ -207,8 +205,8 @@ const POLICY: Record<Locale, { updated: string; body: ReactNode }> = {
             binder, wishlist, portafoglio e profilo. L&apos;eliminazione non si può annullare.
           </p>
           <p>
-            Puoi anche chiederci di correggere i tuoi dati o di smettere di trattarli, e puoi presentare reclamo all&apos;autorità per la protezione dei dati. Per qualsiasi
-            cosa sui tuoi dati, scrivi a <Email />.
+            Puoi anche chiederci di correggere i tuoi dati o di smettere di trattarli, e puoi presentare reclamo all&apos;autorità per la protezione dei dati. Per qualsiasi cosa
+            sui tuoi dati, scrivi a <Email />.
           </p>
         </Section>
 
