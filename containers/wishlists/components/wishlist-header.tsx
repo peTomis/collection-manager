@@ -6,6 +6,8 @@ import ListName from "@/components/organisms/list-name";
 // State
 import { WishlistWithItems } from "@/types/mongodb";
 import { summarizeWishlist } from "@/lib/items";
+import { ladderSummary } from "@/lib/ladder";
+import { intlLocale } from "@/lib/i18n/core";
 import { eur } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
@@ -18,11 +20,19 @@ interface WishlistHeaderProps {
 const WishlistHeader = ({ wishlist, onDelete }: WishlistHeaderProps) => {
   const t = useT();
   const summary = summarizeWishlist(wishlist);
+  const ladder = ladderSummary(wishlist.items);
+
+  // "2 in your buy zone. Tauros, Charity and 2 more moved closer to your target this month."
+  const names = ladder.closer.slice(0, 3).map((i) => i.item?.name ?? t.common.item);
+  if (ladder.closer.length > 3) names.push(t.wishlists.more(ladder.closer.length - 3));
+  const sentence =
+    wishlist.items.length > 0 &&
+    t.wishlists.summaryZone(ladder.inZone.length) +
+      (names.length ? t.wishlists.summaryCloser(new Intl.ListFormat(intlLocale(), { type: "conjunction" }).format(names), ladder.closer.length) : "");
 
   const stats = [
     { label: t.wishlists.costToComplete, value: eur(summary.value) },
     { label: t.wishlists.atTargets, value: eur(summary.targetValue), muted: true },
-    { label: t.common.items, value: String(summary.count) },
   ];
 
   return (
@@ -44,6 +54,7 @@ const WishlistHeader = ({ wishlist, onDelete }: WishlistHeaderProps) => {
               {t.common.delete}
             </EditButton>
           </div>
+          {sentence && <p className="mt-1.5 text-sm lg:text-[15px] text-ink-muted">{sentence}</p>}
           <LinkedList kind="wishlist" list={wishlist} />
         </div>
 

@@ -11,6 +11,8 @@ import SealedArt from "@/components/atoms/sealed-art";
 import ItemDetail from "@/components/organisms/item-detail";
 import TargetSuggestions from "@/components/atoms/target-suggestions";
 import { useAcquire } from "@/components/organisms/use-acquire";
+import Segmented from "@/components/atoms/segmented";
+import WishlistLadder from "./wishlist-ladder";
 
 // State
 import { useDispatch, useSelector } from "@/redux/store";
@@ -22,7 +24,7 @@ import { eur } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
-interface Row {
+export interface Row {
   item: WishlistItem;
   set: string;
   details: string;
@@ -34,6 +36,8 @@ interface Row {
 
 const stripes = "bg-[repeating-linear-gradient(135deg,var(--cm-stripe-a)_0_6px,var(--cm-stripe-b)_6px_12px)]";
 const gainSoft = "bg-[color-mix(in_oklch,var(--cm-gain)_12%,transparent)]";
+
+type View = "ladder" | "cards";
 
 interface WishlistItemsProps {
   wishlist: WishlistWithItems;
@@ -47,6 +51,7 @@ const WishlistItems = ({ wishlist, openItem, onOpened }: WishlistItemsProps) => 
   // notice: why the quick "got it" couldn't use the linked binder
   const [acquiring, setAcquiring] = useState<{ item: WishlistItem; notice?: string } | null>(null);
   const [viewing, setViewing] = useState<WishlistItem | null>(null);
+  const [view, setView] = useState<View>("ladder");
 
   useEffect(() => {
     if (!openItem) return;
@@ -102,7 +107,22 @@ const WishlistItems = ({ wishlist, openItem, onOpened }: WishlistItemsProps) => 
 
   return (
     <div className="flex flex-col lg:flex-1 lg:min-h-0">
-      {summary.hits.length > 0 && (
+      {wishlist.items.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between flex-none gap-3 mt-4 lg:mt-6">
+          <Segmented
+            label={t.wishlists.view}
+            options={[
+              { value: "ladder", label: t.wishlists.views.ladder },
+              { value: "cards", label: t.wishlists.views.cards },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+          {view === "ladder" && <Legend />}
+        </div>
+      )}
+
+      {view === "cards" && summary.hits.length > 0 && (
         <div className={cn("flex flex-none items-center gap-2.5 lg:gap-3 mt-2.5 lg:mt-6 px-3.5 lg:px-4 py-3 lg:py-3.5 rounded-[10px] text-gain text-[13px] lg:text-sm font-medium", gainSoft)}>
           <span className="flex-none w-2 h-2 rotate-45 lg:w-[9px] lg:h-[9px] bg-gain" />
           <span>
@@ -112,7 +132,7 @@ const WishlistItems = ({ wishlist, openItem, onOpened }: WishlistItemsProps) => 
         </div>
       )}
 
-      <div className={cn("pt-3 pb-5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pb-10", summary.hits.length ? "lg:pt-5" : "lg:mt-6 lg:pt-6 lg:border-t border-line")}>
+      <div className={cn("pt-3 pb-5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pb-10", view === "ladder" ? "lg:pt-4" : summary.hits.length ? "lg:pt-5" : "lg:mt-5 lg:pt-6 lg:border-t border-line")}>
         {wishlist.items.length === 0 ? (
           <div className="py-16 text-sm text-center border border-dashed rounded-xl border-line text-ink-muted">
             {t.wishlists.empty}{" "}
@@ -120,6 +140,8 @@ const WishlistItems = ({ wishlist, openItem, onOpened }: WishlistItemsProps) => 
               {t.binders.addFromDatabase}
             </Link>
           </div>
+        ) : view === "ladder" ? (
+          <WishlistLadder rows={rows} onView={(r) => setViewing(r.item)} onEdit={(r) => setEditing(r.item)} onAcquire={(r) => acquire(r.item)} />
         ) : (
           <div className="grid gap-2.5 lg:gap-4 lg:grid-cols-2 xl:grid-cols-3">
             {rows.map((r) => (
@@ -132,6 +154,27 @@ const WishlistItems = ({ wishlist, openItem, onOpened }: WishlistItemsProps) => 
       <ItemDetail target={viewing ? { context: "wishlist", item: viewing } : null} onClose={() => setViewing(null)} />
       <EditTargetModal item={editing} onClose={() => setEditing(null)} />
       <GotItModal item={acquiring?.item ?? null} notice={acquiring?.notice} onClose={() => setAcquiring(null)} />
+    </div>
+  );
+};
+
+// The ladder's marks: today's price, the one 30 days ago, the buy zone
+const Legend = () => {
+  const t = useT();
+  return (
+    <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-ink-muted">
+      <span className="flex items-center gap-2">
+        <span className="w-2.5 h-2.5 rounded-full bg-ink" />
+        {t.wishlists.priceToday}
+      </span>
+      <span className="flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full border-[1.5px] border-ink-muted" />
+        {t.wishlists.monthAgo}
+      </span>
+      <span className="flex items-center gap-2">
+        <span className={cn("w-4 h-2.5 rounded-sm", gainSoft)} />
+        {t.wishlists.buyZone}
+      </span>
     </div>
   );
 };
