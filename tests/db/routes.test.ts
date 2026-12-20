@@ -59,6 +59,20 @@ describe("/api/binders", () => {
     expect((await call(binders, { method: "DELETE", query: { id: "nope" } })).status).toBe(400);
   });
 
+  test("stores the validated values, not the request's", async () => {
+    const post = (body: unknown) => call(binders, { method: "POST", body });
+    const created = await post({ binder: { name: "  Trimmed  " }, items: [{ ...catalog.charizard, quantity: "2" }] });
+    expect(created.status).toBe(201);
+    expect(created.body.item.name).toBe("Trimmed");
+    const binder = String(created.body.item._id);
+    expect((await post({ rename: { id: binder, name: "  Renamed " } })).status).toBe(200);
+    expect((await post({ item: { ...catalog.blastoise, binder, quantity: "3" } })).status).toBe(201);
+
+    const saved = (await call(binders, { query: { withcards: "true" } })).body.items.find((b: { _id: unknown }) => String(b._id) === binder);
+    expect(saved.name).toBe("Renamed");
+    expect(saved.items.map((i: { quantity: unknown }) => i.quantity).sort()).toEqual([2, 3]);
+  });
+
   test("creates a set binder, refuses what doesn't fit it, and moves items, keeping the portfolio in step", async () => {
     const set = await call(binders, { method: "POST", body: { binder: { name: "Base Set", set: String(catalog.sets.base) }, items: [{ ...catalog.charizard, quantity: 2 }] } });
     expect(set.status).toBe(201);
