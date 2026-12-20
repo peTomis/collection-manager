@@ -26,9 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # The contract test (tests/contract.test.ts) reads the private backend repository when this secret is set:
-      # a fine-grained token with read-only Contents access to it. Without it the test is skipped.
+      # The contract test (tests/contract.test.ts) reads the private backend repository with this secret:
+      # a fine-grained token with read-only Contents access to it. It is required: without it the run fails.
+      # Pull requests from forks get no secrets, so only there the test is skipped.
       HAS_BACKEND_TOKEN: ${{ secrets.BACKEND_TOKEN != '' }}
+      REQUIRE_CONTRACT: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -50,6 +52,7 @@ jobs:
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - run: yarn install --frozen-lockfile
       - run: yarn typecheck
+      - run: yarn lint
       - run: yarn test:coverage
       - run: yarn test:offline
       - name: Coverage summary

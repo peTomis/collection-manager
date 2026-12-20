@@ -29,6 +29,11 @@ const MIRRORED: [string, string][] = [
 // Collections the frontend reads that the scraper writes
 const SCRAPER_COLLECTIONS = ["cards", "card-historic-prices", "card-prices", "offers", "portfolios", "sealed", "sealed-historic-prices", "sealed-prices", "sets"];
 
+// CI sets REQUIRE_CONTRACT: there a missing backend fails the run instead of skipping the check silently
+test.runIf(process.env.REQUIRE_CONTRACT === "true")("the backend is checked out for the contract test", () => {
+  expect(available, `no backend types in ${backendTypes}: set BACKEND_DIR, or the BACKEND_TOKEN secret in CI`).toBe(true);
+});
+
 describe.skipIf(!available)("the scraper's documents", () => {
   test("have every field the frontend reads, with a compatible type", () => {
     // Documents reach the frontend as JSON: compare enums by value and ObjectIds as strings
